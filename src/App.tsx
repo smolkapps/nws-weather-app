@@ -14,27 +14,45 @@ import {
   type UnitSystem,
 } from './i18n/locales';
 import { buildDemoBundle, DEMO_LOCATION_LABEL } from './lib/demo';
-import { todaysHighF } from './lib/forecast';
-import { geocode } from './lib/geocode';
+import { nextForecastHigh } from './lib/forecast';
+import { geocode, GeocodeServiceError } from './lib/geocode';
 import { findKalshiTempMarket } from './lib/kalshi';
-import { fetchWeatherBundle, type WeatherBundle } from './lib/nwsClient';
+import {
+  fetchWeatherBundle,
+  NwsHttpError,
+  NwsNoPointForecastError,
+  type WeatherBundle,
+} from './lib/nwsClient';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
+type DemoReason = 'offline' | 'manual';
 
 type ErrorState =
   | { kind: 'not_found'; query: string }
   | { kind: 'outside_us' }
+  | { kind: 'no_point_forecast' }
+  | { kind: 'service' }
   | { kind: 'network' }
   | { kind: 'geo_unsupported' }
   | { kind: 'geo_denied' }
-  | { kind: 'generic'; message?: string }
+  | { kind: 'generic' }
   | null;
 
 const DEFAULT_QUERY = 'New York, NY';
 
-function initialQuery(): string {
-  const q = new URLSearchParams(window.location.search).get('q');
-  return q?.trim() || DEFAULT_QUERY;
+function readUrlQuery(): string | null {
+  try {
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (rawHash) {
+      const hashQ = new URLSearchParams(rawHash).get('q')?.trim();
+      if (hashQ) return hashQ;
+    }
+    const searchQ = new URLSearchParams(window.location.search).get('q')?.trim();
+    if (searchQ) return searchQ;
+  } catch {
+    // Restricted contexts
+  }
+  return null;
 }
 
 function locationLabel(bundle: WeatherBundle): string {
@@ -42,26 +60,57 @@ function locationLabel(bundle: WeatherBundle): string {
   return state ? `${city}, ${state}` : city;
 }
 
-function syncUrl(query: string) {
+/**
+ * Store active search queries in the URL hash fragment (`#q=...`) so the
+ * browser never sends searches or coordinates to the static web server, while
+ * stripping any legacy `?q=` query parameter.
+ */
+function syncUrlQuery(query: string | null) {
   try {
-    const params = new URLSearchParams(window.location.search);
-    params.set('q', query);
     const path = window.location.pathname || '/';
-    window.history.replaceState(null, '', `${path}?${params.toString()}`);
+    const params = new URLSearchParams(window.location.search);
+    params.delete('q');
+    const qs = params.toString();
+    const searchPart = qs ? `?${qs}` : '';
+    const hashPart = query ? `#q=${encodeURIComponent(query)}` : '';
+    const nextUrl = `${path}${searchPart}${hashPart}`;
+    const currentUrl = `${path}${window.location.search}${window.location.hash}`;
+    if (currentUrl !== nextUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
   } catch {
     // Restricted contexts
   }
 }
 
-function classifyError(e: unknown): ErrorState {
-  if (e instanceof TypeError) {
-    return { kind: 'network' };
+function isAbortOrTimeout(e: unknown): boolean {
+  return (
+    typeof e === 'object' &&
+    e !== null &&
+    'name' in e &&
+    ((e as { name?: string }).name === 'AbortError' ||
+      (e as { name?: string }).name === 'TimeoutError')
+  );
+}
+
+function classifyError(e: unknown): NonNullable<ErrorState> {
+  if (e instanceof NwsNoPointForecastError) {
+    return { kind: 'no_point_forecast' };
   }
-  if (e instanceof Error) {
-    if (/NWS request failed:\s*404\b.*\/points\//i.test(e.message)) {
+  if (e instanceof NwsHttpError) {
+    if (e.status === 404 && /\/points\//i.test(e.url)) {
       return { kind: 'outside_us' };
     }
-    return { kind: 'generic', message: e.message };
+    return { kind: 'service' };
+  }
+  if (e instanceof GeocodeServiceError) {
+    return { kind: 'service' };
+  }
+  if (e instanceof TypeError || isAbortOrTimeout(e)) {
+    return { kind: 'network' };
+  }
+  if (e instanceof Error && /NWS request failed:\s*404\b.*\/points\//i.test(e.message)) {
+    return { kind: 'outside_us' };
   }
   return { kind: 'generic' };
 }
@@ -72,41 +121,71 @@ function AppShell() {
   const [errorState, setErrorState] = useState<ErrorState>(null);
   const [bundle, setBundle] = useState<WeatherBundle | null>(null);
   const [isDemo, setIsDemo] = useState(false);
+  const [demoReason, setDemoReason] = useState<DemoReason>('manual');
   const [lastQuery, setLastQuery] = useState('');
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const [searchBoxValue, setSearchBoxValue] = useState(() => {
+    const q = readUrlQuery();
+    return q && q !== DEFAULT_QUERY ? q : '';
+  });
   const hasBundle = useRef(false);
   hasBundle.current = bundle !== null;
+  const requestSeq = useRef(0);
 
-  const showDemo = useCallback(() => {
+  const showDemo = useCallback((reason: DemoReason = 'manual') => {
+    requestSeq.current += 1;
     setBundle(buildDemoBundle());
     setIsDemo(true);
+    setDemoReason(reason);
+    setLoadedQuery(null);
     setStatus('ready');
     setErrorState(null);
   }, []);
 
   const search = useCallback(
-    async (query: string, opts?: { auto?: boolean }) => {
+    async (
+      query: string,
+      opts?: {
+        auto?: boolean;
+        defaultLoad?: boolean;
+        migrateLegacySearch?: boolean;
+      },
+    ) => {
+      const seq = ++requestSeq.current;
       setStatus('loading');
       setErrorState(null);
       setLastQuery(query);
       try {
         const geo = await geocode(query);
+        if (seq !== requestSeq.current) return;
         if (!geo) {
           setStatus('error');
           setErrorState({ kind: 'not_found', query });
           return;
         }
         const result = await fetchWeatherBundle(geo.lat, geo.lon);
+        if (seq !== requestSeq.current) return;
         setBundle(result);
         setIsDemo(false);
+        setLoadedQuery(query);
         setStatus('ready');
-        syncUrl(query);
+        if (!opts?.defaultLoad || opts?.migrateLegacySearch) {
+          syncUrlQuery(query);
+        }
       } catch (e) {
-        if (opts?.auto && !hasBundle.current) {
-          showDemo();
+        if (seq !== requestSeq.current) return;
+        const classified = classifyError(e);
+        if (
+          opts?.auto &&
+          !hasBundle.current &&
+          classified.kind !== 'outside_us' &&
+          classified.kind !== 'no_point_forecast'
+        ) {
+          showDemo('offline');
           return;
         }
         setStatus('error');
-        setErrorState(classifyError(e));
+        setErrorState(classified);
       }
     },
     [showDemo],
@@ -114,19 +193,24 @@ function AppShell() {
 
   const locate = useCallback(() => {
     if (!('geolocation' in navigator)) {
+      requestSeq.current += 1;
       setStatus('error');
       setErrorState({ kind: 'geo_unsupported' });
       return;
     }
+    const seq = ++requestSeq.current;
     setStatus('loading');
     setErrorState(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        void search(
-          `${pos.coords.latitude.toFixed(4)},${pos.coords.longitude.toFixed(4)}`,
-        );
+        if (seq !== requestSeq.current) return;
+        // Round to 2 decimals (~1.1 km, well within one 2.5 km NWS grid cell).
+        const lat = pos.coords.latitude.toFixed(2);
+        const lon = pos.coords.longitude.toFixed(2);
+        void search(`${lat},${lon}`);
       },
       () => {
+        if (seq !== requestSeq.current) return;
         setStatus('error');
         setErrorState({ kind: 'geo_denied' });
       },
@@ -135,7 +219,31 @@ function AppShell() {
   }, [search]);
 
   useEffect(() => {
-    void search(initialQuery(), { auto: true });
+    const urlQuery = readUrlQuery();
+    const hasLegacySearch = new URLSearchParams(window.location.search).has('q');
+    // Immediately strip legacy ?q= from the URL query string into #q= so a
+    // failed lookup does not leave ?q= in the bar to be re-sent on refresh.
+    if (hasLegacySearch) {
+      syncUrlQuery(urlQuery);
+    }
+    void search(urlQuery ?? DEFAULT_QUERY, {
+      auto: urlQuery === null,
+      defaultLoad: urlQuery === null,
+      migrateLegacySearch: hasLegacySearch,
+    });
+  }, [search]);
+
+  useEffect(() => {
+    function onHashChange() {
+      const q = readUrlQuery();
+      setSearchBoxValue(q && q !== DEFAULT_QUERY ? q : '');
+      void search(q ?? DEFAULT_QUERY, {
+        auto: q === null,
+        defaultLoad: q === null,
+      });
+    }
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, [search]);
 
   useEffect(() => {
@@ -159,6 +267,10 @@ function AppShell() {
         return t('errorNotFound', { query: errorState.query });
       case 'outside_us':
         return t('errorOutsideUs');
+      case 'no_point_forecast':
+        return t('errorNoPointForecast');
+      case 'service':
+        return t('errorService');
       case 'network':
         return t('errorNetwork');
       case 'geo_unsupported':
@@ -166,17 +278,16 @@ function AppShell() {
       case 'geo_denied':
         return t('errorGeoDenied');
       case 'generic':
-        return locale === 'en' && errorState.message
-          ? errorState.message
-          : t('errorGeneric');
+        return t('errorGeneric');
     }
   })();
 
   const market = bundle
     ? findKalshiTempMarket(bundle.location.city, bundle.location.state)
     : null;
-  const high = bundle ? todaysHighF(bundle.forecast) : null;
+  const high = bundle ? nextForecastHigh(bundle.forecast) : null;
   const loading = status === 'loading';
+  const currentLocationName = bundle ? locationLabel(bundle) : null;
 
   return (
     <main>
@@ -198,7 +309,11 @@ function AppShell() {
             </svg>
             <span>{t('appName')}</span>
           </h1>
-          <HeaderControls />
+          <HeaderControls
+            shareQuery={loadedQuery}
+            locationName={currentLocationName}
+            isDemo={isDemo}
+          />
         </div>
         <p className="header-lead">{t('headerSubtitle')}</p>
         <p className="coverage-note">
@@ -211,7 +326,7 @@ function AppShell() {
         onSearch={search}
         onLocate={locate}
         loading={loading}
-        initialValue={initialQuery() === DEFAULT_QUERY ? '' : initialQuery()}
+        initialValue={searchBoxValue}
       />
 
       <div className="sr-only" role="status" aria-live="polite">
@@ -231,7 +346,11 @@ function AppShell() {
                 {t('tryAgain')}
               </button>
             )}
-            <button type="button" className="secondary" onClick={showDemo}>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => showDemo('manual')}
+            >
               {t('viewSampleData')}
             </button>
           </div>
@@ -243,7 +362,9 @@ function AppShell() {
       {isDemo && bundle && (
         <div className="demo-banner" role="status">
           <strong>{t('demoTitle')}</strong>{' '}
-          {t('demoBody', { location: DEMO_LOCATION_LABEL })}{' '}
+          {t(demoReason === 'offline' ? 'demoBody' : 'demoBodyManual', {
+            location: DEMO_LOCATION_LABEL,
+          })}{' '}
           <button
             type="button"
             onClick={() => void search(lastQuery || DEFAULT_QUERY)}
@@ -261,17 +382,27 @@ function AppShell() {
           <AlertsList
             alerts={bundle.alerts}
             timeZone={bundle.location.timeZone}
+            unavailable={bundle.alertsUnavailable}
           />
           <CurrentConditionsCard
             location={bundle.location}
             current={bundle.current}
           />
-          {market && <KalshiTempCard market={market} forecastHighF={high} />}
+          {market && (
+            <KalshiTempCard
+              market={market}
+              forecastHigh={high}
+              timeZone={bundle.location.timeZone}
+            />
+          )}
           <HourlyForecast
             periods={bundle.hourly}
             timeZone={bundle.location.timeZone}
           />
-          <ForecastList periods={bundle.forecast} />
+          <ForecastList
+            periods={bundle.forecast}
+            timeZone={bundle.location.timeZone}
+          />
         </div>
       )}
 
@@ -280,6 +411,10 @@ function AppShell() {
           {t('footerSources')}{' '}
           <a href="https://www.weather.gov/documentation/services-web-api">
             weather.gov
+          </a>{' '}
+          ·{' '}
+          <a href="https://www.openstreetmap.org/copyright">
+            © OpenStreetMap contributors
           </a>{' '}
           · <a href="https://kalshi.com">kalshi.com</a>
         </p>

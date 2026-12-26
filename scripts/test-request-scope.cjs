@@ -1,7 +1,18 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto');
-const proposal={"sites":[{"site":"nws-weather-app","wrapper":"public/website-pageviews.js","sdk":"public/umami-pageview-sdk.js","hosts":{"nws-weather-app.apps.smolkin.org":"/"},"pages":{"":"PlainWeather","index.html":"PlainWeather","privacy.html":"PlainWeather website privacy"},"instrumented_heads":["index.html","public/privacy.html"]}]};
+const locales=[
+  'es','es-MX','pt-BR','fr','de','it','nl','ja','ko',
+  'zh-Hans','zh-Hant','ru','uk','pl','tr','ar','he',
+  'hi','id','vi','th','my',
+];
+const pages={'':'PlainWeather','index.html':'PlainWeather','privacy.html':'PlainWeather website privacy'};
+for(const loc of locales){
+  pages[loc+'/']='PlainWeather';
+  pages[loc+'/index.html']='PlainWeather';
+  pages[loc+'/privacy.html']='PlainWeather website privacy';
+}
+const proposal={"sites":[{"site":"nws-weather-app","wrapper":"public/website-pageviews.js","sdk":"public/umami-pageview-sdk.js","hosts":{"nws-weather-app.apps.smolkin.org":"/","nws-weather-app.smolkapps.com":"/"},"pages":pages,"instrumented_heads":["index.html","public/privacy.html"]}]};
 function fixture(site,host,route,options={}) {
   const root=path.resolve(__dirname,'..'),code=fs.readFileSync(path.join(root,site.wrapper),'utf8');
   const sdk=fs.readFileSync(path.join(root,site.sdk),'utf8');
@@ -27,8 +38,9 @@ for(const site of proposal.sites){
       routes++;const h=fixture(site,host,prefix+key);await h.start();assert.equal(h.requests.length,1);
       const {url,opts}=h.requests[0];assert.equal(url,'https://umami.smolkin.org/api/send');
       assert.equal(opts.referrerPolicy,'no-referrer');assert.equal(opts.credentials,'omit');
+      const normalizedKey=key==='index.html'?'':key.endsWith('/index.html')?key.slice(0,-'index.html'.length):key;
       assert.deepEqual(JSON.parse(opts.body),{type:'event',payload:{website:'0ee0e19b-b29b-4c98-b3f6-a92a43b4ba5a',hostname:host,
-        url:'https://'+host+prefix+(key==='index.html'?'':key),title,referrer:''}});
+        url:'https://'+host+prefix+normalizedKey,title,referrer:''}});
       assert.doesNotMatch(opts.body,/SECRET|PRIVATE/);
       assert.equal(h.scripts[0].src,prefix+'umami-pageview-sdk.js');
       assert.equal(h.scripts[0].referrerPolicy,'no-referrer');
@@ -41,10 +53,11 @@ for(const site of proposal.sites){
     }
   });
   test(site.site+': excluded identity/routes and privacy opt-outs remain closed',async()=>{
-    const [host,prefix]=Object.entries(site.hosts)[0];
-    for(const [h,r,o] of [['foreign.invalid',prefix,{}],[host,prefix+'PRIVATE_UNKNOWN',{}],
-      [host,prefix,{dnt:'1'}],[host,prefix,{gpc:true}],[host,prefix,{disabled:true}]]){
-      const f=fixture(site,h,r,o);await f.start();assert.equal(f.scripts.length,0);assert.equal(f.requests.length,0);
+    for(const [host,prefix] of Object.entries(site.hosts)){
+      for(const [h,r,o] of [['foreign.invalid',prefix,{}],[host,prefix+'PRIVATE_UNKNOWN',{}],
+        [host,prefix,{dnt:'1'}],[host,prefix,{gpc:true}],[host,prefix,{disabled:true}]]){
+        const f=fixture(site,h,r,o);await f.start();assert.equal(f.scripts.length,0);assert.equal(f.requests.length,0);
+      }
     }
   });
   test(site.site+': heads do not change page-wide referral policy and scope wrapper GET',()=>{

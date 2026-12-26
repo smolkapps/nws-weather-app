@@ -64,9 +64,9 @@ export function normalizePoint(
     gridId: p.gridId,
     gridX: p.gridX,
     gridY: p.gridY,
-    forecastUrl: p.forecast,
-    hourlyUrl: p.forecastHourly,
-    stationsUrl: p.observationStations,
+    forecastUrl: p.forecast || null,
+    hourlyUrl: p.forecastHourly || null,
+    stationsUrl: p.observationStations || null,
     timeZone: p.timeZone,
   };
 }
@@ -183,16 +183,27 @@ export function normalizeObservation(
   };
 }
 
+/** Return up to `limit` observation station identifiers + names in NWS distance order. */
+export function listStations(
+  res: NwsStationsResponse,
+  limit = 3,
+): Array<{ id: string; name: string }> {
+  const features = res.features ?? [];
+  const out: Array<{ id: string; name: string }> = [];
+  for (const feat of features) {
+    const id = feat?.properties?.stationIdentifier;
+    if (!id) continue;
+    out.push({ id, name: feat.properties.name ?? id });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /** Pick the first observation station identifier + name, if any. */
 export function firstStation(
   res: NwsStationsResponse,
 ): { id: string; name: string } | null {
-  const feat = res.features?.[0];
-  if (!feat) return null;
-  return {
-    id: feat.properties.stationIdentifier,
-    name: feat.properties.name,
-  };
+  return listStations(res, 1)[0] ?? null;
 }
 
 /**
@@ -212,6 +223,7 @@ export function normalizeAlerts(res: NwsAlertsResponse): WeatherAlert[] {
       instruction: p.instruction ?? null,
       areaDesc: p.areaDesc ?? '',
       onset: p.onset ?? null,
+      ends: p.ends ?? null,
       expires: p.expires ?? null,
     };
   });

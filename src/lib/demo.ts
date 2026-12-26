@@ -1,7 +1,7 @@
 // Sample-data mode: a full WeatherBundle built from the committed NWS fixtures
 // (the same ones the test suite runs against). This is what the app falls back
-// to when the network is unreachable, so every feature keeps working offline
-// with zero API keys and zero external requests.
+// to on the default view when live requests fail, or when the user chooses
+// "View sample data", so every feature can be inspected offline.
 
 import pointFixture from './fixtures/point.json';
 import forecastFixture from './fixtures/forecast.json';
@@ -60,7 +60,18 @@ export function buildDemoBundle(): WeatherBundle {
       )
     : null;
 
-  const alerts = normalizeAlerts(alertsFixture as unknown as NwsAlertsResponse);
+  // Preserve severity ordering from the fixture while replacing Texas county
+  // text with clearly labeled illustrative New York sample alert copy.
+  const alerts = normalizeAlerts(alertsFixture as unknown as NwsAlertsResponse).map(
+    (alert, idx) => ({
+      ...alert,
+      headline: `Sample ${alert.event} for ${DEMO_LOCATION_LABEL} (illustrative fixture #${idx + 1} — not an active NWS warning)`,
+      areaDesc: `${DEMO_LOCATION_LABEL} (sample alert data)`,
+      description: `Illustrative ${alert.severity.toLowerCase()}-severity ${alert.event.toLowerCase()} included in PlainWeather's offline sample forecast for ${DEMO_LOCATION_LABEL}. Check weather.gov for live alerts.`,
+      instruction:
+        'Sample safety instructions appear here when the National Weather Service issues an active alert for your area.',
+    }),
+  );
 
-  return { location, forecast, hourly, current, alerts };
+  return { location, forecast, hourly, current, alerts, alertsUnavailable: false };
 }

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,9 @@ const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const LOCALES_DIR = path.join(ROOT, 'src', 'i18n', 'locales');
 const SITE_ORIGIN = 'https://nws-weather-app.apps.smolkin.org';
-const POLICY_REVISION = '2026-11-03-v1';
+const POLICY_REVISION = '2026-12-26-v1';
+const EXPECTED_UMAMI_SDK_SHA256 =
+  '04af9d95b0c6a3a923fdfa6f2232c7f999c6474329857ac67831ea0fd091771a';
 
 const LOCALES = [
   { code: 'en', nativeName: 'English', englishName: 'English (US)', dir: 'ltr', ogLocale: 'en_US' },
@@ -216,12 +219,13 @@ fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sitemapXml, 'utf8');
 // Generate /llms.txt and /index.json machine-readable mirror
 const llmsTxt = `# PlainWeather
 
-> Fast, free, keyless weather forecasts for the United States and U.S. territories straight from the U.S. National Weather Service (api.weather.gov), localized across 23 languages.
+> Free, keyless weather forecasts for the United States and NWS-covered U.S. territories straight from the U.S. National Weather Service (api.weather.gov), localized across 23 languages.
 
 - Canonical URL: ${SITE_ORIGIN}/
 - Structured JSON Mirror: ${SITE_ORIGIN}/index.json
-- Geographic Coverage (Layer-1 Capability Truthfulness): United States (50 states & D.C.) and U.S. territories (Puerto Rico, U.S. Virgin Islands, Guam, American Samoa, Northern Mariana Islands) via NOAA / NWS \`api.weather.gov\` and the U.S. Census Bureau geocoder. Non-U.S. cities are not covered.
-- Features: Current station observations, 12-hour collapsible local-timezone hourly forecast, 7-day outlook, severity-sorted NWS safety alerts, instant °F/mph and °C/km/h unit switching, Kalshi daily high-temperature settlement bucket context for supported U.S. cities, and offline sample fallback.
+- Geographic Coverage: United States (50 states & D.C.) and NWS-covered U.S. territories (Puerto Rico, U.S. Virgin Islands, Guam, Northern Mariana Islands) via NOAA / NWS \`api.weather.gov\`. Non-U.S. cities and territories without NWS gridpoint forecasts (such as American Samoa) are not covered.
+- Geocoding: Built-in coordinates for major U.S./Puerto Rico quick-pick cities, direct \`lat,lon\` coordinates, Zippopotam.us (\`api.zippopotam.us\`) for 5-digit U.S. ZIP codes, and OpenStreetMap Nominatim (\`nominatim.openstreetmap.org\`) for city, territory, and street searches.
+- Features: Current station observations, 12-hour collapsible local-timezone hourly forecast, 7-day outlook, severity-sorted NWS safety alerts (with failure notice if alerts cannot load), instant °F/mph and °C/km/h unit switching, contextual links to Kalshi daily high-temperature markets for seven supported U.S. cities (settled on The Weather Company data; reference only, no live prices or affiliation), URL-hash (#q=) sharing, automatic sample fallback on the default view when live requests fail, and manual sample preview from error states.
 - Privacy Policy (${POLICY_REVISION}): ${SITE_ORIGIN}/privacy.html
 
 ## Localized Entry Points (23 Locales)
@@ -237,8 +241,15 @@ const indexJson = {
   policyRevision: POLICY_REVISION,
   coverage: {
     provider: 'U.S. National Weather Service (NOAA / api.weather.gov)',
-    geocoder: 'U.S. Census Bureau Geocoder',
-    regions: ['United States (50 states & D.C.)', 'Puerto Rico', 'U.S. Virgin Islands', 'Guam', 'American Samoa', 'Northern Mariana Islands'],
+    geocoders: ['OpenStreetMap Nominatim (nominatim.openstreetmap.org)', 'Zippopotam.us (api.zippopotam.us)'],
+    regions: [
+      'United States (50 states & D.C.)',
+      'Puerto Rico',
+      'U.S. Virgin Islands',
+      'Guam',
+      'Northern Mariana Islands',
+    ],
+    notes: 'Non-U.S. locations and territories without NWS gridpoint point forecasts (such as American Samoa) are not covered.',
     globalCoverage: false,
   },
   unitsSupported: ['F (mph)', 'C (km/h)'],
@@ -255,12 +266,74 @@ const indexJson = {
 };
 fs.writeFileSync(path.join(DIST, 'index.json'), JSON.stringify(indexJson, null, 2) + '\n', 'utf8');
 
-// Quality gates: prefers-color-scheme: dark in CSS, single doctype, 100% img alt, zero dead internal links
+// Quality & security gates
 const cssDir = path.join(DIST, 'assets');
 const cssFiles = fs.existsSync(cssDir) ? fs.readdirSync(cssDir).filter((f) => f.endsWith('.css')) : [];
 const combinedCss = cssFiles.map((f) => fs.readFileSync(path.join(cssDir, f), 'utf8')).join('\n');
 if (!/prefers-color-scheme:\s*dark/i.test(combinedCss)) {
   throw new Error('CSS gate failed: shipped CSS lacks @media (prefers-color-scheme: dark)');
+}
+
+// Verify required static files
+for (const reqFile of [
+  '404.html',
+  'robots.txt',
+  'sitemap.xml',
+  'llms.txt',
+  'index.json',
+  'manifest.webmanifest',
+  'favicon.svg',
+  'favicon.ico',
+  'website-pageviews.js',
+  'umami-pageview-sdk.js',
+]) {
+  if (!fs.existsSync(path.join(DIST, reqFile))) {
+    throw new Error(`Required build file missing: dist/${reqFile}`);
+  }
+}
+
+// Verify Umami SDK SHA-256 unchanged
+const sdkHash = crypto
+  .createHash('sha256')
+  .update(fs.readFileSync(path.join(DIST, 'umami-pageview-sdk.js')))
+  .digest('hex');
+if (sdkHash !== EXPECTED_UMAMI_SDK_SHA256) {
+  throw new Error(`Umami SDK SHA-256 mismatch: got ${sdkHash}`);
+}
+
+// Verify PNG dimensions and opaque RGB (colorType === 2)
+const PNG_SPECS = [
+  ['og.png', 1200, 630],
+  ['apple-touch-icon.png', 180, 180],
+  ['icons/icon-192.png', 192, 192],
+  ['icons/icon-512.png', 512, 512],
+  ['icons/icon-maskable-512.png', 512, 512],
+];
+for (const [rel, expW, expH] of PNG_SPECS) {
+  const full = path.join(DIST, rel);
+  if (!fs.existsSync(full)) throw new Error(`Missing PNG asset: dist/${rel}`);
+  const buf = fs.readFileSync(full);
+  if (buf.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+    throw new Error(`Invalid PNG signature: dist/${rel}`);
+  }
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  const colorType = buf.readUInt8(25);
+  if (w !== expW || h !== expH) {
+    throw new Error(`PNG dimension mismatch for dist/${rel}: got ${w}x${h}, expected ${expW}x${expH}`);
+  }
+  if (colorType !== 2) {
+    throw new Error(`PNG must be opaque RGB (colorType=2) for dist/${rel}: got colorType=${colorType}`);
+  }
+}
+
+// Verify manifest JSON + icons
+const manifest = JSON.parse(fs.readFileSync(path.join(DIST, 'manifest.webmanifest'), 'utf8'));
+for (const icon of manifest.icons || []) {
+  const iconPath = path.join(DIST, String(icon.src || '').replace(/^\//, ''));
+  if (!fs.existsSync(iconPath)) {
+    throw new Error(`Manifest icon missing in dist: ${icon.src}`);
+  }
 }
 
 function walkHtml(dir, acc = []) {
@@ -274,21 +347,40 @@ function walkHtml(dir, acc = []) {
 
 for (const htmlFile of walkHtml(DIST)) {
   const raw = fs.readFileSync(htmlFile, 'utf8');
+  const relFile = path.relative(DIST, htmlFile);
   const doctypes = raw.match(/<!doctype\s+html>/gi) || [];
   if (doctypes.length !== 1) {
-    throw new Error(`Expected exactly 1 <!doctype html> in ${htmlFile}, got ${doctypes.length}`);
+    throw new Error(`Expected exactly 1 <!doctype html> in ${relFile}, got ${doctypes.length}`);
+  }
+  if (/smolkapps\.github\.io|geocoding\.geo\.census\.gov/i.test(raw)) {
+    throw new Error(`Stale URL reference in ${relFile}`);
+  }
+  if (relFile !== '404.html') {
+    if (/<meta\s+name="referrer"/i.test(raw)) {
+      throw new Error(`Page-wide meta referrer forbidden in ${relFile}`);
+    }
+    if (!/<script referrerpolicy="no-referrer"[^>]+src="\/website-pageviews\.js"[^>]+data-website-id="0ee0e19b-b29b-4c98-b3f6-a92a43b4ba5a"/i.test(raw)) {
+      throw new Error(`Missing scoped pageview script in ${relFile}`);
+    }
   }
   const imgs = raw.match(/<img\b[^>]*>/gi) || [];
   for (const img of imgs) {
-    if (!/\balt=/i.test(img)) throw new Error(`Image missing alt attribute in ${htmlFile}: ${img}`);
+    if (!/\balt=/i.test(img)) throw new Error(`Image missing alt attribute in ${relFile}: ${img}`);
   }
   for (const m of raw.matchAll(/\b(?:href|src)="(\/[^"#?]*)"/gi)) {
     const rel = m[1];
     if (rel === '/') continue;
     const candidate = path.join(DIST, rel);
     const exists = fs.existsSync(candidate) || fs.existsSync(path.join(candidate, 'index.html'));
-    if (!exists) throw new Error(`Dead internal link ${rel} in ${htmlFile}`);
+    if (!exists) throw new Error(`Dead internal link ${rel} in ${relFile}`);
   }
 }
 
-console.log(`postbuild-i18n: generated ${LOCALES.length} locales (index + privacy), sitemap.xml, llms.txt, and index.json (totalMissing=0).`);
+for (const textFile of ['llms.txt', 'index.json', 'sitemap.xml', 'robots.txt']) {
+  const raw = fs.readFileSync(path.join(DIST, textFile), 'utf8');
+  if (/smolkapps\.github\.io|geocoding\.geo\.census\.gov|U\.S\. Census/i.test(raw)) {
+    throw new Error(`Stale reference found in dist/${textFile}`);
+  }
+}
+
+console.log(`postbuild-i18n: generated & verified ${LOCALES.length} locales (index + privacy), sitemap.xml, llms.txt, index.json, PNGs, and Umami SDK (totalMissing=0).`);

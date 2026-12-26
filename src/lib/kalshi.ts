@@ -1,15 +1,14 @@
 // Kalshi temperature-market reference logic.
 //
-// Kalshi (kalshi.com) lists daily "highest temperature" event contracts for a
-// handful of U.S. cities. These markets settle on the official NWS/NOAA daily
-// high at a specific station, which is exactly the data this app already shows.
-// We surface a contextual reference on matching city pages so a user looking at
-// the NWS high for, say, NYC can see that a corresponding tradable market
-// exists. This also captures "Kalshi temperature" / "<city> temperature market"
-// search intent.
+// Kalshi (kalshi.com) lists daily "highest temperature" event contracts for
+// several U.S. cities. For the seven cities linked below, Kalshi's contract
+// rules settle on The Weather Company's daily high temperature report
+// (weather.com/kalshi) for the station code listed in each series.
 //
-// IMPORTANT: We do NOT fetch live Kalshi prices or quote odds. We only map a
-// location to the relevant market series and link out. No financial advice.
+// IMPORTANT: We do NOT fetch live Kalshi prices, quote odds, or guess active
+// strike ranges (Kalshi contract brackets vary by day and may start on odd or
+// even integers). We link to the series page for comparison alongside the NWS
+// forecast high. No financial advice and no affiliation with Kalshi.
 
 export interface KalshiTempMarket {
   /** Kalshi series ticker for the daily-high market, e.g. "KXHIGHNY". */
@@ -17,63 +16,63 @@ export interface KalshiTempMarket {
   /** Human label for the city the market settles on. */
   city: string;
   state: string;
-  /** The NWS/NOAA station the contract settles against. */
+  /** Settlement station listed on Kalshi's weather.com/kalshi source. */
   settlementStation: string;
   /** Canonical URL to the market series on Kalshi. */
   url: string;
 }
 
-// Series tickers follow Kalshi's "highest temperature in <city>" markets.
-// These are stable identifiers; we link to the series page rather than a
-// single daily event so the link stays valid day to day.
+// Series tickers follow Kalshi's "highest temperature in <city>" markets for
+// seven supported U.S. cities. We link to the series page so links stay valid
+// day to day.
 const MARKETS: KalshiTempMarket[] = [
   {
     seriesTicker: 'KXHIGHNY',
     city: 'New York',
     state: 'NY',
-    settlementStation: 'Central Park (KNYC)',
+    settlementStation: 'Central Park (CLINYC)',
     url: 'https://kalshi.com/markets/kxhighny/highest-temperature-in-nyc',
   },
   {
     seriesTicker: 'KXHIGHCHI',
     city: 'Chicago',
     state: 'IL',
-    settlementStation: "Chicago Midway (KMDW)",
+    settlementStation: 'Chicago Midway (CLIMDW)',
     url: 'https://kalshi.com/markets/kxhighchi/highest-temperature-in-chicago',
   },
   {
     seriesTicker: 'KXHIGHMIA',
     city: 'Miami',
     state: 'FL',
-    settlementStation: 'Miami Intl (KMIA)',
+    settlementStation: 'Miami Intl (CLIMIA)',
     url: 'https://kalshi.com/markets/kxhighmia/highest-temperature-in-miami',
   },
   {
     seriesTicker: 'KXHIGHAUS',
     city: 'Austin',
     state: 'TX',
-    settlementStation: 'Austin-Bergstrom (KAUS)',
+    settlementStation: 'Austin-Bergstrom (CLIAUS)',
     url: 'https://kalshi.com/markets/kxhighaus/highest-temperature-in-austin',
   },
   {
     seriesTicker: 'KXHIGHDEN',
     city: 'Denver',
     state: 'CO',
-    settlementStation: 'Denver Intl (KDEN)',
+    settlementStation: 'Denver Intl (CLIDEN)',
     url: 'https://kalshi.com/markets/kxhighden/highest-temperature-in-denver',
   },
   {
     seriesTicker: 'KXHIGHLAX',
     city: 'Los Angeles',
     state: 'CA',
-    settlementStation: 'LAX (KLAX)',
+    settlementStation: 'LAX (CLILAX)',
     url: 'https://kalshi.com/markets/kxhighlax/highest-temperature-in-los-angeles',
   },
   {
     seriesTicker: 'KXHIGHPHIL',
     city: 'Philadelphia',
     state: 'PA',
-    settlementStation: 'Philadelphia Intl (KPHL)',
+    settlementStation: 'Philadelphia Intl (CLIPHL)',
     url: 'https://kalshi.com/markets/kxhighphil/highest-temperature-in-philadelphia',
   },
 ];
@@ -83,10 +82,9 @@ function norm(s: string): string {
 }
 
 /**
- * Find the Kalshi daily-high temperature market that corresponds to a given
- * city/state, if one exists. Matching is case-insensitive on the city name and,
- * when a state is provided, must also match the state to avoid false positives
- * (e.g. multiple "Austin"s). Returns null when no market covers the location.
+ * Find the Kalshi daily-high temperature market linked for a given city/state,
+ * if one is configured. Matching is case-insensitive on the city name and, when
+ * a state is provided, must also match the state to avoid false positives.
  */
 export function findKalshiTempMarket(
   city: string | null | undefined,
@@ -104,20 +102,11 @@ export function findKalshiTempMarket(
   return null;
 }
 
-/** All cities that have a Kalshi temperature market (for nav / SEO listing). */
+/** All cities linked to Kalshi temperature markets in PlainWeather. */
 export function allKalshiTempMarkets(): readonly KalshiTempMarket[] {
   return MARKETS;
 }
 
-/**
- * Build the temperature "buckets" a Kalshi daily-high market typically uses,
- * given the forecast high. Kalshi lists discrete ranges (e.g. 70-71°, 72-73°);
- * this produces a small ladder of 2°F buckets centered on the forecast high so
- * the UI can show "your NWS forecast high lands in this bucket" context.
- *
- * `width` is the bucket width in °F (Kalshi commonly uses 2). `count` buckets
- * are produced, centered so the forecast high sits in the middle bucket.
- */
 export interface TempBucket {
   low: number;
   high: number;
@@ -126,15 +115,17 @@ export interface TempBucket {
   containsForecast: boolean;
 }
 
+/**
+ * Pure bucket-ladder helper kept for reference/tests. Not displayed in the
+ * live Kalshi card because Kalshi's live strike boundaries vary by day.
+ */
 export function buildTempBuckets(
   forecastHighF: number,
   width = 2,
   count = 5,
 ): TempBucket[] {
   if (!Number.isFinite(forecastHighF) || width <= 0 || count <= 0) return [];
-  // Snap the forecast high down to the start of its bucket.
   const base = Math.floor(forecastHighF / width) * width;
-  // Center the ladder: put the forecast's bucket in the middle.
   const half = Math.floor(count / 2);
   const start = base - half * width;
 
@@ -142,10 +133,12 @@ export function buildTempBuckets(
   for (let i = 0; i < count; i++) {
     const low = start + i * width;
     const high = low + width - 1;
+    const label =
+      low < 0 || high < 0 ? `${low} to ${high}°F` : `${low}-${high}°F`;
     buckets.push({
       low,
       high,
-      label: `${low}-${high}°F`,
+      label,
       containsForecast: forecastHighF >= low && forecastHighF <= high,
     });
   }

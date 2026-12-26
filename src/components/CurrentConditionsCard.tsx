@@ -46,9 +46,14 @@ export function CurrentConditionsCard({ location, current }: Props) {
               {formatDisplayTemp(current.temperatureF, units)}
             </div>
             <div>
-              <div className="current-desc">
-                {localizeWeatherPhrase(current.description, locale, t) || '—'}
-              </div>
+              {(() => {
+                const desc = localizeWeatherPhrase(
+                  current.description,
+                  locale,
+                  t,
+                ).trim();
+                return desc ? <div className="current-desc">{desc}</div> : null;
+              })()}
               <div className="location-sub">
                 <span dir="ltr">
                   {current.stationName} ({current.stationId})

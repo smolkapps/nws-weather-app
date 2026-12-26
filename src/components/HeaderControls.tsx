@@ -2,7 +2,17 @@ import { SUPPORTED_LOCALES, type LocaleCode } from '../i18n/locales';
 import { useI18n } from '../i18n/I18nContext';
 import { ShareButton } from './ShareButton';
 
-export function HeaderControls() {
+interface Props {
+  shareQuery?: string | null;
+  locationName?: string | null;
+  isDemo?: boolean;
+}
+
+export function HeaderControls({
+  shareQuery = null,
+  locationName = null,
+  isDemo = false,
+}: Props) {
   const { locale, setLocale, units, setUnits, t } = useI18n();
 
   return (
@@ -61,7 +71,11 @@ export function HeaderControls() {
         </select>
       </label>
 
-      <ShareButton />
+      <ShareButton
+        shareQuery={shareQuery}
+        locationName={locationName}
+        isDemo={isDemo}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@
   'use strict';
   const hosts = {
     'nws-weather-app.apps.smolkin.org': '/',
+    'nws-weather-app.smolkapps.com': '/',
   };
   const locales = [
     'es', 'es-MX', 'pt-BR', 'fr', 'de', 'it', 'nl', 'ja', 'ko',

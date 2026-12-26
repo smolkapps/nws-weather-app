@@ -5,6 +5,7 @@
   --surface: #ffffff;
   --surface-2: #eaf0f8;
   --border: #c5d2e5;
+  --input-border: #64748b;
   --text: #0f172a;
   --muted: #475569;
   --accent: #1d5bbf;
@@ -26,9 +27,10 @@
     --surface: #131c2e;
     --surface-2: #1b2740;
     --border: #28344f;
+    --input-border: #7688a8;
     --text: #e7ecf5;
     --muted: #9fb0cc;
-    --accent: #4c8dff;
+    --accent: #5a96ff;
     --accent-text: #cfe0ff;
     --on-accent: #04122c;
     --kalshi-grad-top: #16233d;

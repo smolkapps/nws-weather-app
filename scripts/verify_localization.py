@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES_DIR = ROOT / "src" / "i18n" / "locales"
 DIST_DIR = ROOT / "dist"
-POLICY_REVISION = "2026-11-03-v1"
+POLICY_REVISION = "2026-12-26-v1"
 
 EXPECTED_LOCALES = [
     "en", "es", "es-MX", "pt-BR", "fr", "de", "it", "nl", "ja", "ko",
@@ -76,11 +76,27 @@ def main() -> int:
             if loc == "ar" and ARABIC_INDIC_DIGITS_RE.search(val):
                 failures.append(f"ar.{k}: contains Eastern Arabic-Indic digits (must use 0-9)")
 
-        # Layer-1 Capability Truthfulness check across every locale
-        for cap_key in ("coverageNotice", "footerSources", "privacyP1", "errorOutsideUs"):
+        # Capability truthfulness checks across every locale
+        for cap_key in ("coverageNotice", "footerSources", "privacyP1", "errorOutsideUs", "errorNoPointForecast"):
             txt = data.get(cap_key, "")
             if "api.weather.gov" not in txt and "NWS" not in txt:
                 failures.append(f"{loc}.{cap_key}: missing explicit NWS / api.weather.gov attribution")
+
+        if "weather.com/kalshi" not in data.get("kalshiLede", ""):
+            failures.append(f"{loc}.kalshiLede: missing weather.com/kalshi settlement source")
+
+        for geo_key in ("footerSources", "privacyP1"):
+            txt = data.get(geo_key, "")
+            if "Census" in txt or "census.gov" in txt:
+                failures.append(f"{loc}.{geo_key}: stale U.S. Census Bureau reference")
+            if "Nominatim" not in txt or "Zippopotam" not in txt:
+                failures.append(f"{loc}.{geo_key}: missing Nominatim / Zippopotam.us geocoder disclosure")
+
+        if "nws-weather-app.apps.smolkin.org" not in data.get("privacyP1", "") or "nws-weather-app.smolkapps.com" not in data.get("privacyP1", ""):
+            failures.append(f"{loc}.privacyP1: missing public host disclosures")
+
+        if "#q=" not in data.get("privacyP3", "") or "?q=" not in data.get("privacyP3", "") or "IP" not in data.get("privacyP3", ""):
+            failures.append(f"{loc}.privacyP3: missing IP / #q= / ?q= disclosure")
 
         # Specific script & regional terminology gates
         if loc == "zh-Hant":
@@ -102,8 +118,17 @@ def main() -> int:
         if loc == "he" and not re.search(r"[\u0590-\u05FF]", data.get("headerSubtitle", "")):
             failures.append("he.headerSubtitle lacks Hebrew script")
 
+    public_privacy = ROOT / "public" / "privacy.html"
+    if public_privacy.is_file():
+        pub_raw = public_privacy.read_text(encoding="utf-8")
+        if f'data-policy-revision="{POLICY_REVISION}"' not in pub_raw:
+            failures.append("public/privacy.html: missing matching data-policy-revision")
+        for pkey in ("privacyP1", "privacyP2", "privacyP3", "privacyP4"):
+            if en[pkey] not in pub_raw:
+                failures.append(f"public/privacy.html: out of sync with en.json.{pkey}")
+
     if DIST_DIR.is_dir():
-        for req in ("sitemap.xml", "llms.txt", "index.json", "index.html", "privacy.html"):
+        for req in ("sitemap.xml", "llms.txt", "index.json", "index.html", "privacy.html", "404.html"):
             if not (DIST_DIR / req).is_file():
                 failures.append(f"dist/{req} missing")
         for loc in EXPECTED_LOCALES:

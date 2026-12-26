@@ -5,8 +5,10 @@ import type { AlertSeverity, WeatherAlert } from '../lib/types';
 
 interface Props {
   alerts: WeatherAlert[];
-  /** IANA time zone of the location, for onset/expiry times. */
+  /** IANA time zone of the location, for onset/end/expiry times. */
   timeZone?: string;
+  /** True when the alerts endpoint failed so we warn instead of showing silence. */
+  unavailable?: boolean;
 }
 
 const SEVERITY_LABEL_KEY: Record<AlertSeverity, TranslationKey> = {
@@ -17,10 +19,21 @@ const SEVERITY_LABEL_KEY: Record<AlertSeverity, TranslationKey> = {
   Unknown: 'sevUnknown',
 };
 
-export function AlertsList({ alerts, timeZone }: Props) {
+export function AlertsList({ alerts, timeZone, unavailable = false }: Props) {
   const { locale, localeInfo, t } = useI18n();
 
-  if (alerts.length === 0) return null;
+  if (alerts.length === 0) {
+    if (!unavailable) return null;
+    return (
+      <section
+        className="card alerts-unavailable"
+        role="status"
+        aria-label={t('alertsRegionAria')}
+      >
+        <p className="alerts-unavailable-text">{t('alertsUnavailable')}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="card" aria-label={t('alertsRegionAria')}>
@@ -29,7 +42,7 @@ export function AlertsList({ alerts, timeZone }: Props) {
       </h2>
       {alerts.map((a) => {
         const until = formatLocalizedDateTime(
-          a.expires,
+          a.ends ?? a.expires,
           localeInfo.intlLocale,
           timeZone,
           true,

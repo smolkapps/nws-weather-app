@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 
 interface Props {
@@ -6,7 +6,7 @@ interface Props {
   /** Called when the user asks to use their device location. */
   onLocate?: () => void;
   loading: boolean;
-  /** Prefill (e.g. from a shared ?q= link). */
+  /** Prefill (e.g. from a shared #q= or ?q= link). */
   initialValue?: string;
 }
 
@@ -22,6 +22,10 @@ const EXAMPLES = [
 export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) {
   const { t } = useI18n();
   const [value, setValue] = useState(initialValue ?? '');
+
+  useEffect(() => {
+    setValue(initialValue ?? '');
+  }, [initialValue]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,7 +45,7 @@ export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) 
           autoComplete="off"
           enterKeyHint="search"
         />
-        <button type="submit" disabled={loading}>
+        <button type="submit" aria-busy={loading}>
           {loading ? t('searchLoading') : t('searchSubmit')}
         </button>
       </form>
@@ -51,7 +55,6 @@ export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) 
             type="button"
             className="locate-btn"
             onClick={onLocate}
-            disabled={loading}
           >
             <svg
               viewBox="0 0 24 24"
@@ -75,7 +78,6 @@ export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) 
           <button
             key={ex}
             type="button"
-            disabled={loading}
             dir="ltr"
             onClick={() => {
               setValue(ex);

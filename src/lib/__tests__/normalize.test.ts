@@ -40,6 +40,17 @@ describe('normalizePoint', () => {
     expect(loc.forecastUrl).toContain('/gridpoints/OKX/33,42/forecast');
     expect(loc.stationsUrl).toContain('/stations');
   });
+
+  it('handles null forecast/hourly/stations URLs (e.g. American Samoa)', () => {
+    const synthetic = structuredClone(pointFixture) as unknown as NwsPointResponse;
+    synthetic.properties.forecast = null;
+    synthetic.properties.forecastHourly = null;
+    synthetic.properties.observationStations = null;
+    const loc = normalizePoint(synthetic, -14.2781, -170.7025);
+    expect(loc.forecastUrl).toBeNull();
+    expect(loc.hourlyUrl).toBeNull();
+    expect(loc.stationsUrl).toBeNull();
+  });
 });
 
 describe('normalizeForecast', () => {
@@ -283,6 +294,33 @@ describe('normalizeAlerts', () => {
     expect(alerts[0].severity).toBe('Unknown');
     expect(alerts[0].headline).toBe('Mystery Event'); // falls back to event
     expect(alerts[0].id).toBe('alert-0');
+    expect(alerts[0].ends).toBeNull();
+  });
+
+  it('preserves alert ends timestamp distinct from bulletin expires', () => {
+    const res: NwsAlertsResponse = {
+      features: [
+        {
+          properties: {
+            id: 'a1',
+            event: 'Winter Storm Warning',
+            severity: 'Severe',
+            certainty: 'Observed',
+            urgency: 'Expected',
+            headline: 'Winter Storm Warning',
+            description: 'Heavy snow.',
+            instruction: null,
+            areaDesc: 'Sample County',
+            onset: '2026-12-26T10:00:00-05:00',
+            ends: '2026-12-27T18:00:00-05:00',
+            expires: '2026-12-26T22:00:00-05:00',
+          },
+        },
+      ],
+    };
+    const alerts = normalizeAlerts(res);
+    expect(alerts[0].ends).toBe('2026-12-27T18:00:00-05:00');
+    expect(alerts[0].expires).toBe('2026-12-26T22:00:00-05:00');
   });
 
   it('handles empty features', () => {

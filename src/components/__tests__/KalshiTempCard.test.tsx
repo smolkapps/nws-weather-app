@@ -6,16 +6,21 @@ import { findKalshiTempMarket } from '../../lib/kalshi';
 describe('<KalshiTempCard />', () => {
   const market = findKalshiTempMarket('Denver', 'CO')!;
 
-  it('renders the market name, ticker, and a link to Kalshi', () => {
-    render(<KalshiTempCard market={market} forecastHighF={91} />);
-    // The heading carries the market title (the link text also contains the
-    // phrase, so scope this assertion to the heading specifically).
+  it('renders the market name, ticker, Weather Company settlement station, and link to Kalshi', () => {
+    render(
+      <KalshiTempCard
+        market={market}
+        forecastHigh={{ temperatureF: 91, periodName: 'Today' }}
+      />,
+    );
     expect(
       screen.getByRole('heading', {
         name: /Denver temperature market on Kalshi/i,
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(/KXHIGHDEN/)).toBeInTheDocument();
+    expect(screen.getByText(/CLIDEN/)).toBeInTheDocument();
+    expect(screen.getByText(/weather\.com\/kalshi/i)).toBeInTheDocument();
 
     const link = screen.getByRole('link', {
       name: /View the Denver temperature market on Kalshi/i,
@@ -24,22 +29,25 @@ describe('<KalshiTempCard />', () => {
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 
-  it('highlights exactly one temperature bucket for the forecast high', () => {
+  it('shows the NWS comparison high with accurate period name and no fabricated bucket ladder', () => {
     const { container } = render(
-      <KalshiTempCard market={market} forecastHighF={91} />,
-    );
-    const hits = container.querySelectorAll('.bucket.hit');
-    expect(hits.length).toBe(1);
-    // 91 is odd -> bucket 90-91; the highlighted bucket must include "91".
-    expect(hits[0].textContent).toContain('91');
-  });
-
-  it('omits the bucket ladder when no forecast high is known', () => {
-    const { container } = render(
-      <KalshiTempCard market={market} forecastHighF={null} />,
+      <KalshiTempCard
+        market={market}
+        forecastHigh={{ temperatureF: 91, periodName: 'Saturday' }}
+      />,
     );
     expect(container.querySelectorAll('.bucket').length).toBe(0);
-    // The link is still present so the page keeps the SEO reference.
+    expect(screen.getByText(/Saturday/)).toBeInTheDocument();
+    const tempEl = container.querySelector('.kalshi-temp');
+    expect(tempEl?.textContent).toBe('91°F');
+    expect(tempEl).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('omits the comparison line when no forecast high is known', () => {
+    const { container } = render(
+      <KalshiTempCard market={market} forecastHigh={null} />,
+    );
+    expect(container.querySelector('.kalshi-temp')).toBeNull();
     expect(screen.getByRole('link')).toBeInTheDocument();
   });
 });

@@ -25,28 +25,30 @@ export function HourlyForecast({ periods, timeZone, hours = 12 }: Props) {
 
   return (
     <section className="card" aria-label={t('hourlyRegionAria')}>
-      <button
-        type="button"
-        className="hourly-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="section-title">{t('hourlyTitle')}</span>
-        <svg
-          className={`hourly-chevron${open ? ' open' : ''}`}
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+      <h2 className="hourly-heading section-title">
+        <button
+          type="button"
+          className="hourly-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
         >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
+          <span>{t('hourlyTitle')}</span>
+          <svg
+            className={`hourly-chevron${open ? ' open' : ''}`}
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </h2>
 
       {open && (
         <div className="hourly-strip" role="list">
@@ -61,7 +63,6 @@ export function HourlyForecast({ periods, timeZone, hours = 12 }: Props) {
                   src={h.icon}
                   alt=""
                   aria-hidden="true"
-                  loading="lazy"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none';
                   }}

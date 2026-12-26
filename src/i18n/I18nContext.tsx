@@ -84,8 +84,9 @@ export function I18nProvider({
       }
       try {
         const search = window.location.search || '';
-        const targetPath = `${localeBasePath(next)}${search}`;
-        if (`${window.location.pathname}${search}` !== targetPath) {
+        const hash = window.location.hash || '';
+        const targetPath = `${localeBasePath(next)}${search}${hash}`;
+        if (`${window.location.pathname}${search}${hash}` !== targetPath) {
           window.history.pushState(null, '', targetPath);
         }
       } catch {

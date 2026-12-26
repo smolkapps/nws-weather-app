@@ -87,7 +87,7 @@ a {
   padding: 0.7rem 0.9rem;
   font-size: 1rem;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border, var(--border));
   background: var(--surface);
   color: var(--text);
 }
@@ -241,6 +241,10 @@ a {
   font-size: 0.8rem;
 }
 
+.hourly-heading {
+  margin: 0;
+}
+
 .hourly-toggle {
   display: flex;
   align-items: center;
@@ -250,11 +254,8 @@ a {
   background: none;
   border: none;
   cursor: pointer;
+  font: inherit;
   color: inherit;
-}
-
-.hourly-toggle .section-title {
-  margin: 0;
 }
 
 .hourly-chevron {
@@ -408,6 +409,17 @@ a {
   color: var(--muted);
   font-size: 0.75rem;
   margin: 0.4rem 0 0;
+}
+
+.alerts-unavailable {
+  border-inline-start: 4px solid var(--demo-border, #6b5518);
+  background: var(--demo-bg, #33290f);
+  color: var(--demo-text, #ffe1a1);
+}
+
+.alerts-unavailable-text {
+  margin: 0;
+  font-size: 0.9rem;
 }
 
 .kalshi-card {

@@ -1,40 +1,41 @@
 # PlainWeather (`nws-weather-app`)
 
-A clean, fast weather web app built on the **free, keyless U.S. National Weather Service (NWS) API (`api.weather.gov`)**, localized across **23 languages** (including RTL Arabic & Hebrew, Taiwan Traditional Chinese `zh-Hant`, and Burmese `my`). Search any location in the **United States or U.S. territories** and get current conditions, a 12-hour collapsible hourly forecast, a 7-day outlook, and severity-sorted weather alerts — plus contextual references to matching **Kalshi daily high-temperature markets**.
+PlainWeather is a free, keyless web app for **U.S. National Weather Service (`api.weather.gov`)** forecasts, localized across **23 languages** (including RTL Arabic and Hebrew, Taiwan Traditional Chinese `zh-Hant`, and Burmese `my`). Enter a U.S. city, 5-digit ZIP code, street address, or `lat,lon` pair to see current conditions, a collapsible 12-hour forecast, a 7-day outlook, and severity-sorted weather alerts.
 
-Live at **[nws-weather-app.apps.smolkin.org](https://nws-weather-app.apps.smolkin.org/)**. Built with Vite + React + TypeScript. No API key, no backend; privacy-scoped website page visits counted with Umami.
+Live at **[nws-weather-app.apps.smolkin.org](https://nws-weather-app.apps.smolkin.org/)**. Built with Vite, React, and TypeScript. No account, no API key, and no backend; website page visits are counted with privacy-scoped Umami analytics.
 
-## Geographic Scope (Layer-1 Capability Truthfulness)
+## Geographic Scope
 
-PlainWeather queries the official U.S. National Weather Service (`api.weather.gov`) and the U.S. Census Bureau geocoder. Coverage includes the **50 U.S. states, District of Columbia, and U.S. territories** (Puerto Rico, U.S. Virgin Islands, Guam, American Samoa, Northern Mariana Islands). Non-U.S. cities are not covered, and every localized UI + error message discloses this scope transparently.
+PlainWeather queries the U.S. National Weather Service (`api.weather.gov`). Forecasts cover the **50 U.S. states, District of Columbia, and NWS-covered U.S. territories** (Puerto Rico, U.S. Virgin Islands, Guam, and the Northern Mariana Islands). Cities outside U.S. jurisdiction and territories without NWS gridpoint point forecasts (such as American Samoa) aren't covered, and PlainWeather explains that directly when you search them.
 
 ## Features
 
-- **23 Locales (`/<locale>/` static routes + instant client switcher):** `en`, `es`, `es-MX`, `pt-BR`, `fr`, `de`, `it`, `nl`, `ja`, `ko`, `zh-Hans`, `zh-Hant`, `ru`, `uk`, `pl`, `tr`, `ar`, `he`, `hi`, `id`, `vi`, `th`, `my`.
-- **Units (`°F · mph` / `°C · km/h`):** Defaults to `°F · mph` in `en` and `°C · km/h` in international locales, with a one-tap header toggle persisted locally.
-- **RTL & Tall-Script Typography:** Logical CSS (`*-inline-start/end`, `dir="rtl"` for `ar` and `he`), `dir="ltr"` + `tabular-nums` numeric isolation for temperatures, coordinates, wind speeds, and settlement buckets, and `line-height >= 1.65` for Burmese (`my`).
-- **Search & Geolocation:** Search by U.S. city (`City, ST`), ZIP code, or raw `lat,lon` — or use one-tap device geolocation.
+- **23 Locales (`/<locale>/` static routes + instant language switcher):** `en`, `es`, `es-MX`, `pt-BR`, `fr`, `de`, `it`, `nl`, `ja`, `ko`, `zh-Hans`, `zh-Hant`, `ru`, `uk`, `pl`, `tr`, `ar`, `he`, `hi`, `id`, `vi`, `th`, `my`.
+- **Units (`°F · mph` / `°C · km/h`):** Defaults to `°F · mph` in English and `°C · km/h` in international locales, with a one-tap toggle saved in `localStorage`.
+- **Search & Device Location:** Search by U.S. city (`City, ST`), 5-digit ZIP code, street address, or `lat,lon`, or click **Use my location** (rounded to two decimal places, ~1.1 km, before calling NWS). Active searches stay in the `#q=` URL hash fragment so your browser doesn't send them to our static web server.
 - **Current Conditions, Hourly & 7-Day Forecast:** Humidity, dew point, feels-like temperature, wind speed/bearing, collapsible 12-hour local-timezone strip, and precipitation probabilities.
-- **Active NWS Alerts:** Sorted by severity (`Extreme` → `Severe` → …) and onset, expandable for official safety instructions.
-- **Kalshi Temperature-Market Context:** Shows which 2°F settlement bucket today's official NWS forecast high lands in for supported U.S. cities (reference only; no live odds or affiliation).
-- **Offline Sample Fallback:** Falls back to committed NWS fixtures with a clear banner when offline.
-- **SEO, AEO & Legal Parity:** Post-build static HTML per locale (`dist/<locale>/index.html` and Two-Tier Governing-Law `dist/<locale>/privacy.html` locked to `policy_revision`), `hreflang` + `x-default`, `sitemap.xml`, `/llms.txt`, and `/index.json`.
+- **Active NWS Alerts:** Sorted by severity (`Extreme` -> `Severe` -> `Moderate` -> `Minor`) and onset, showing event end times (`ends` with `expires` fallback) and safety instructions. If the alerts endpoint fails, PlainWeather shows a clear warning instead of quiet empty space.
+- **Kalshi Temperature-Market Links:** On seven supported U.S. cities (New York, Chicago, Miami, Austin, Denver, Los Angeles, Philadelphia), shows the next daytime NWS forecast high alongside a link to the corresponding Kalshi daily-high series. Reference only; no live prices, no affiliation, and no financial advice.
+- **Sample Fallback:** Falls back automatically to saved sample fixtures on the default view when live requests fail, and offers a manual **View sample data** button from error states.
+- **Static SEO & Legal Parity:** Post-build static HTML per locale (`dist/<locale>/index.html` and governing-English `dist/<locale>/privacy.html` locked to `policy_revision`), `hreflang` + `x-default`, `sitemap.xml`, `/llms.txt`, `/index.json`, and build-time asset checks.
 
 ## Develop & Verify
 
 ```bash
 npm install
-npm run dev          # local dev server
-npm run build        # tsc + vite build + 23-locale postbuild generator (dist/)
-npm run verify:i18n  # 23-locale key/placeholder/policy_revision/capability verifier
-npm test             # vitest unit, component, and 23-locale parity tests
+npm run dev                         # local dev server
+npm run lint                        # TypeScript type-check
+npm run build                       # tsc + vite build + 23-locale postbuild & asset checks
+npm run verify:i18n                 # 23-locale key/placeholder/policy_revision/truthfulness gate
+node --test scripts/test-request-scope.cjs  # Umami privacy-scope regression suite
+npm test                            # Vitest unit, component, and 23-locale parity tests
 ```
 
 ## Data Sources & Disclaimer
 
-- Weather: [NWS / NOAA Web API](https://www.weather.gov/documentation/services-web-api) (public, keyless, **United States & U.S. territories only**).
-- Geocoding: [U.S. Census Bureau Geocoder](https://geocoding.geo.census.gov/) (public, keyless).
-- Temperature markets referenced from [Kalshi](https://kalshi.com). PlainWeather is **not affiliated with Kalshi**, does not quote live prices, and is **not financial advice**.
+- Weather & alerts: [U.S. National Weather Service / NOAA Web API](https://www.weather.gov/documentation/services-web-api) (public, keyless; United States and NWS-covered U.S. territories).
+- Geocoding: built-in coordinates for major quick-pick cities, [Zippopotam.us](https://www.zippopotam.us/) (`api.zippopotam.us`) for 5-digit U.S. ZIP codes, and [OpenStreetMap Nominatim](https://nominatim.openstreetmap.org/) for city, territory, and street searches.
+- Temperature markets: referenced from [Kalshi](https://kalshi.com) (`weather.com/kalshi` settlement source). PlainWeather isn't affiliated with Kalshi, doesn't quote live prices, and isn't financial advice.
 
 ## License
 

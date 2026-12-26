@@ -3,6 +3,7 @@ import {
   buildAlertsUrl,
   buildPointUrl,
   fetchWeatherBundle,
+  NwsNoPointForecastError,
 } from '../nwsClient';
 import type { FetchLike } from '../nwsClient';
 
@@ -95,7 +96,78 @@ describe('fetchWeatherBundle', () => {
     expect(bundle.alerts.length).toBe(3); // alerts still present
   });
 
-  it('still returns forecast when alerts fail (best-effort)', async () => {
+  it('falls back to the next nearby station when the first station reports a null temperature', async () => {
+    const twoStations = {
+      features: [
+        { properties: { stationIdentifier: 'KBJC', name: 'Broomfield / Jeffco' } },
+        { properties: { stationIdentifier: 'KBKF', name: 'Buckley Space Force Base' } },
+      ],
+    };
+    const nullTempObs = structuredClone(observationFixture) as Record<string, unknown>;
+    const props = nullTempObs.properties as Record<string, { value: number | null }>;
+    props.temperature = { value: null };
+
+    const fetchImpl = makeRouter({
+      '/stations/KBJC/observations/latest': async () => json(nullTempObs),
+      '/stations/KBKF/observations/latest': async () => json(observationFixture),
+      '/stations': async () => json(twoStations),
+    });
+    const bundle = await fetchWeatherBundle(39.7392, -104.9903, fetchImpl);
+    expect(bundle.current?.stationId).toBe('KBKF');
+    expect(bundle.current?.temperatureF).toBe(80);
+  });
+
+  it('returns current: null when all nearby stations report null temperatures (e.g. San Juan)', async () => {
+    const twoStations = {
+      features: [
+        { properties: { stationIdentifier: 'TJSJ', name: 'San Juan Intl' } },
+        { properties: { stationIdentifier: 'TJIG', name: 'Isla Grande' } },
+      ],
+    };
+    const nullTempObs = structuredClone(observationFixture) as Record<string, unknown>;
+    const props = nullTempObs.properties as Record<string, { value: number | null }>;
+    props.temperature = { value: null };
+
+    const fetchImpl = makeRouter({
+      '/observations/latest': async () => json(nullTempObs),
+      '/stations': async () => json(twoStations),
+    });
+    const bundle = await fetchWeatherBundle(18.4655, -66.1057, fetchImpl);
+    expect(bundle.forecast.length).toBe(14);
+    expect(bundle.current).toBeNull();
+  });
+
+  it('stops probing further stations once the 7s observation budget expires', async () => {
+    const threeStations = {
+      features: [
+        { properties: { stationIdentifier: 'S1', name: 'Station 1' } },
+        { properties: { stationIdentifier: 'S2', name: 'Station 2' } },
+        { properties: { stationIdentifier: 'S3', name: 'Station 3' } },
+      ],
+    };
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+
+    const calledUrls: string[] = [];
+    const baseRouter = makeRouter({
+      '/stations/S1/observations/latest': async () => {
+        now += 8000; // exceed 7000ms budget
+        return new Response('slow', { status: 504, statusText: 'Timeout' });
+      },
+      '/stations': async () => json(threeStations),
+    });
+    const fetchImpl: FetchLike = async (url, init) => {
+      calledUrls.push(url);
+      return baseRouter(url, init);
+    };
+
+    const bundle = await fetchWeatherBundle(40.7128, -74.006, fetchImpl);
+    expect(bundle.current).toBeNull();
+    expect(calledUrls.some((u) => u.includes('/stations/S1/'))).toBe(true);
+    expect(calledUrls.some((u) => u.includes('/stations/S2/'))).toBe(false);
+  });
+
+  it('still returns forecast when alerts fail and flags alertsUnavailable', async () => {
     const fetchImpl = makeRouter({
       '/alerts/active': async () =>
         new Response('boom', { status: 500, statusText: 'Error' }),
@@ -103,6 +175,27 @@ describe('fetchWeatherBundle', () => {
     const bundle = await fetchWeatherBundle(40.7128, -74.006, fetchImpl);
     expect(bundle.forecast.length).toBe(14);
     expect(bundle.alerts).toEqual([]); // degraded gracefully
+    expect(bundle.alertsUnavailable).toBe(true);
+  });
+
+  it('sets alertsUnavailable=false when alerts load cleanly', async () => {
+    const fetchImpl = makeRouter();
+    const bundle = await fetchWeatherBundle(40.7128, -74.006, fetchImpl);
+    expect(bundle.alertsUnavailable).toBe(false);
+  });
+
+  it('throws NwsNoPointForecastError when /points returns null forecast URL (e.g. American Samoa)', async () => {
+    const samoaPoint = structuredClone(pointFixture) as Record<string, unknown>;
+    const props = samoaPoint.properties as Record<string, unknown>;
+    props.forecast = null;
+    props.forecastHourly = null;
+    props.observationStations = null;
+    const fetchImpl = makeRouter({
+      '/points/': async () => json(samoaPoint),
+    });
+    await expect(
+      fetchWeatherBundle(-14.2781, -170.7025, fetchImpl),
+    ).rejects.toBeInstanceOf(NwsNoPointForecastError);
   });
 
   it('still returns forecast when the hourly forecast fails (best-effort)', async () => {

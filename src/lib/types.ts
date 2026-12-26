@@ -13,10 +13,10 @@ export interface NwsPointProperties {
   gridId: string;
   gridX: number;
   gridY: number;
-  forecast: string;
-  forecastHourly: string;
-  forecastGridData: string;
-  observationStations: string;
+  forecast: string | null;
+  forecastHourly: string | null;
+  forecastGridData: string | null;
+  observationStations: string | null;
   relativeLocation: {
     properties: {
       city: string;
@@ -96,6 +96,7 @@ export interface NwsAlertProperties {
   instruction: string | null;
   areaDesc: string | null;
   onset: string | null;
+  ends?: string | null;
   expires: string | null;
 }
 
@@ -125,9 +126,9 @@ export interface Location {
   gridId: string;
   gridX: number;
   gridY: number;
-  forecastUrl: string;
-  hourlyUrl: string;
-  stationsUrl: string;
+  forecastUrl: string | null;
+  hourlyUrl: string | null;
+  stationsUrl: string | null;
   timeZone: string;
 }
 
@@ -193,5 +194,6 @@ export interface WeatherAlert {
   instruction: string | null;
   areaDesc: string;
   onset: string | null;
+  ends: string | null;
   expires: string | null;
 }

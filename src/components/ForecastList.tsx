@@ -10,9 +10,10 @@ import type { ForecastPeriod } from '../lib/types';
 
 interface Props {
   periods: ForecastPeriod[];
+  timeZone?: string;
 }
 
-export function ForecastList({ periods }: Props) {
+export function ForecastList({ periods, timeZone }: Props) {
   const { locale, units, t } = useI18n();
 
   if (periods.length === 0) {
@@ -39,7 +40,13 @@ export function ForecastList({ periods }: Props) {
           return (
             <div className="period" key={p.number}>
               <div>
-                <div className="name">{localizePeriodName(p.name, locale, t)}</div>
+                <div className="name">
+                  {localizePeriodName(p.name, locale, t, {
+                    startTime: p.startTime,
+                    isDaytime: p.isDaytime,
+                    timeZone,
+                  })}
+                </div>
                 {p.precipPercent !== null && p.precipPercent > 0 && (
                   <div className="pop tabular-nums">
                     {t('precipProb', { percent: p.precipPercent })}

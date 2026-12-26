@@ -1,7 +1,7 @@
 {
   "name": "PlainWeather — U.S. National Weather Service Forecasts",
   "short_name": "PlainWeather",
-  "description": "Fast, free weather forecasts for the United States and U.S. territories straight from the U.S. National Weather Service (api.weather.gov). No account or API key.",
+  "description": "Fast, free weather forecasts for the United States and NWS-covered U.S. territories straight from the U.S. National Weather Service (api.weather.gov). No account or API key.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

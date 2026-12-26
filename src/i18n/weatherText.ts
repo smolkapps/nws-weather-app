@@ -112,10 +112,38 @@ const PHRASE_MAP: Record<string, TranslationKey> = {
 
 type Translator = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
-export function localizePeriodName(name: string, locale: LocaleCode, t: Translator): string {
+export function localizePeriodName(
+  name: string,
+  locale: LocaleCode,
+  t: Translator,
+  opts?: { startTime?: string; isDaytime?: boolean; timeZone?: string },
+): string {
   if (locale === 'en' || !name) return name;
-  const key = PERIOD_MAP[name.trim()];
-  return key ? t(key) : name;
+  const trimmed = name.trim();
+  const key = PERIOD_MAP[trimmed];
+  if (key) return t(key);
+
+  // Holiday period labels (e.g. "New Year's Day", "New Year's Night",
+  // "Christmas Day", "Independence Day") are not in the fixed weekday map.
+  // Fall back to the localized weekday/night derived from startTime.
+  if (opts?.startTime) {
+    const ts = Date.parse(opts.startTime);
+    if (!Number.isNaN(ts)) {
+      try {
+        const weekday = new Intl.DateTimeFormat('en-US', {
+          weekday: 'long',
+          timeZone: opts.timeZone || undefined,
+        }).format(new Date(ts));
+        const isNight =
+          opts.isDaytime === false || /\bnight\b/i.test(trimmed);
+        const fallbackKey = PERIOD_MAP[isNight ? `${weekday} Night` : weekday];
+        if (fallbackKey) return t(fallbackKey);
+      } catch {
+        // Fall through to raw name if timeZone is invalid.
+      }
+    }
+  }
+  return name;
 }
 
 export function localizeWeatherPhrase(phrase: string, locale: LocaleCode, t: Translator): string {

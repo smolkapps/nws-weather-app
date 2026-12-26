@@ -29,10 +29,15 @@ describe('buildDemoBundle', () => {
     ).not.toBeNull();
   });
 
-  it('sorts demo alerts by severity like the live path', () => {
+  it('sorts demo alerts by severity like the live path and labels them for New York sample mode', () => {
     const bundle = buildDemoBundle();
     const ranks = { Extreme: 0, Severe: 1, Moderate: 2, Minor: 3, Unknown: 4 };
     const order = bundle.alerts.map((a) => ranks[a.severity]);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    for (const a of bundle.alerts) {
+      expect(a.areaDesc).toContain('New York, NY');
+      expect(a.areaDesc).not.toMatch(/Lubbock|McMullen|Brazos|TX/i);
+      expect(a.description).not.toMatch(/Texas|Nueces|Navasota/i);
+    }
   });
 });

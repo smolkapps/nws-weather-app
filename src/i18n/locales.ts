@@ -1,4 +1,4 @@
-export const POLICY_REVISION = '2026-11-03-v1';
+export const POLICY_REVISION = '2026-12-26-v1';
 export const SITE_ORIGIN = 'https://nws-weather-app.apps.smolkin.org';
 
 export type UnitSystem = 'F' | 'C';

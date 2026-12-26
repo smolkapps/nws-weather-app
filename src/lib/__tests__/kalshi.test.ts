@@ -67,6 +67,16 @@ describe('buildTempBuckets', () => {
     expect(buckets[2].containsForecast).toBe(false);
   });
 
+  it('formats negative bucket ranges clearly with "to"', () => {
+    const buckets = buildTempBuckets(-3, 2, 3);
+    expect(buckets.map((b) => b.label)).toEqual([
+      '-6 to -5°F',
+      '-4 to -3°F',
+      '-2 to -1°F',
+    ]);
+    expect(buckets[1].containsForecast).toBe(true);
+  });
+
   it('returns empty for invalid input', () => {
     expect(buildTempBuckets(NaN)).toEqual([]);
     expect(buildTempBuckets(80, 0)).toEqual([]);

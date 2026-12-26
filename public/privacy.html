@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr" data-policy-revision="2026-11-03-v1">
+<html lang="en" dir="ltr" data-policy-revision="2026-12-26-v1">
   <head>
     <meta charset="utf-8" />
     <meta name="color-scheme" content="light dark" />
@@ -16,7 +16,7 @@
     <style>
       :root { --bg: #f4f7fb; --surface: #ffffff; --border: #c5d2e5; --text: #0f172a; --muted: #475569; --accent: #1d5bbf; }
       @media (prefers-color-scheme: dark) {
-        :root { --bg: #0b1220; --surface: #131c2e; --border: #28344f; --text: #e7ecf5; --muted: #9fb0cc; --accent: #4c8dff; }
+        :root { --bg: #0b1220; --surface: #131c2e; --border: #28344f; --text: #e7ecf5; --muted: #9fb0cc; --accent: #5a96ff; }
       }
       body { font: 1rem/1.6 system-ui, -apple-system, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; background: var(--bg); color: var(--text); }
       :lang(my) body { line-height: 1.7; }
@@ -29,10 +29,10 @@
   <body>
     <main>
       <h1>PlainWeather website privacy</h1>
-      <h2>Website pageviews — 3 November 2026</h2>
-      <p>PlainWeather counts website visits using our self-hosted Umami service. Weather forecasts and alerts are requested directly from the U.S. National Weather Service (api.weather.gov) and geocoding from the U.S. Census Bureau for locations in the United States and U.S. territories.</p>
-      <p>For eligible pages, the pageview contains a fixed public hostname, page address and title and an empty referrer. URL queries and fragments are excluded. Analytics does not include weather searches, addresses, or coordinates. It does not record tool actions or clicks.</p>
-      <p>The receiving service and its hosting and network providers process connection metadata, such as IP addresses and browser request headers; server access logs may record that metadata. Aggregate pageviews do not identify how many individual people visited.</p>
+      <h2>Website pageviews and data requests — 26 December 2026</h2>
+      <p>PlainWeather counts website visits on nws-weather-app.apps.smolkin.org and nws-weather-app.smolkapps.com using our self-hosted Umami service. Weather forecasts and alerts are requested directly from the U.S. National Weather Service (api.weather.gov). Location lookups go directly from your browser to Zippopotam.us (api.zippopotam.us) for U.S. ZIP codes (falling back to OpenStreetMap Nominatim if a ZIP is not found) and to OpenStreetMap Nominatim (nominatim.openstreetmap.org) for city and address searches.</p>
+      <p>For eligible pages, the Umami pageview contains a fixed public hostname, page address, page title, and an empty referrer. URL queries and hash fragments are excluded from analytics, so weather searches, addresses, and coordinates are never sent to Umami. Analytics does not record tool actions or clicks.</p>
+      <p>The receiving service and its hosting and network providers process connection metadata, such as IP addresses and browser request headers; server access logs may record that metadata. Active searches are stored in the URL hash (#q=...) so your browser does not send them to our static web server, though older shared links using ?q= may appear in web server access logs. Browser geolocation is rounded to two decimal places (~1.1 km) before requesting NWS data. Aggregate pageviews do not identify how many individual people visited.</p>
       <p>We do not load the analytics script when Global Privacy Control or Do Not Track is enabled, or when the existing Umami browser opt-out is set. Blocking analytics does not prevent use of the tool.</p>
       <p><a href="/">Return to PlainWeather</a></p>
     </main>

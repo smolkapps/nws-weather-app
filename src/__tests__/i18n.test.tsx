@@ -10,6 +10,7 @@ import { App } from '../App';
 import { ALL_CATALOGS, getCatalog } from '../i18n/catalog';
 import enCatalog from '../i18n/locales/en.json';
 import { POLICY_REVISION, SUPPORTED_LOCALES } from '../i18n/locales';
+import { localizePeriodName } from '../i18n/weatherText';
 
 import pointFixture from '../lib/fixtures/point.json';
 import forecastFixture from '../lib/fixtures/forecast.json';
@@ -31,18 +32,6 @@ nycPoint.properties.relativeLocation.properties.state = 'NY';
 
 function installFetchMock() {
   const impl = vi.fn(async (url: string) => {
-    if (url.includes('geocoding.geo.census.gov')) {
-      return json({
-        result: {
-          addressMatches: [
-            {
-              matchedAddress: 'NEW YORK, NY',
-              coordinates: { x: -74.006, y: 40.7128 },
-            },
-          ],
-        },
-      });
-    }
     if (url.includes('/points/35.6762,139.6503')) {
       return new Response('Not Found', { status: 404, statusText: 'Not Found' });
     }
@@ -100,7 +89,44 @@ describe('23-locale catalog parity & capability truthfulness', () => {
       // Layer-1 Capability Truthfulness: every locale discloses api.weather.gov / NWS U.S. scope
       expect(cat!.coverageNotice).toMatch(/api\.weather\.gov|NWS/i);
       expect(cat!.errorOutsideUs).toMatch(/api\.weather\.gov|NWS/i);
+      expect(cat!.errorNoPointForecast).toMatch(/api\.weather\.gov|NWS/i);
+      expect(cat!.kalshiLede).toContain('weather.com/kalshi');
+      expect(cat!.footerSources).not.toMatch(/Census/i);
+      expect(cat!.privacyP1).toContain('Nominatim');
+      expect(cat!.privacyP1).toContain('Zippopotam');
+      expect(cat!.privacyP3).toContain('IP');
+      expect(cat!.privacyP3).toContain('#q=');
+      expect(cat!.privacyP3).toContain('?q=');
     }
+  });
+
+  it('falls back to localized weekday/night for NWS holiday period names', () => {
+    const esCat = getCatalog('es');
+    const tEs = (k: keyof typeof enCatalog) => esCat[k];
+    // 2027-01-01 is Friday in America/Denver
+    expect(
+      localizePeriodName("New Year's Day", 'es', tEs, {
+        startTime: '2027-01-01T06:00:00-07:00',
+        isDaytime: true,
+        timeZone: 'America/Denver',
+      }),
+    ).toBe(esCat.periodFriday);
+    expect(
+      localizePeriodName("New Year's Night", 'es', tEs, {
+        startTime: '2027-01-01T18:00:00-07:00',
+        isDaytime: false,
+        timeZone: 'America/Denver',
+      }),
+    ).toBe(esCat.periodFridayNight);
+    // English keeps the original NWS holiday label
+    const tEn = (k: keyof typeof enCatalog) => enCatalog[k];
+    expect(
+      localizePeriodName("New Year's Day", 'en', tEn, {
+        startTime: '2027-01-01T06:00:00-07:00',
+        isDaytime: true,
+        timeZone: 'America/Denver',
+      }),
+    ).toBe("New Year's Day");
   });
 
   it('enforces Taiwan zh-Hant meteorology terms (氣象預報 / 降雨機率 / 體感溫度)', async () => {
@@ -137,8 +163,9 @@ describe('23-locale catalog parity & capability truthfulness', () => {
     expect(currentTemp?.className).toContain('tabular-nums');
     expect(currentTemp?.textContent).toBe('27°C');
 
-    const hitBucket = document.querySelector('.bucket.hit');
-    expect(hitBucket).toHaveAttribute('dir', 'ltr');
+    const kalshiTemp = document.querySelector('.kalshi-temp');
+    expect(kalshiTemp).toHaveAttribute('dir', 'ltr');
+    expect(kalshiTemp?.className).toContain('tabular-nums');
     unmount();
 
     installFetchMock();
@@ -147,7 +174,8 @@ describe('23-locale catalog parity & capability truthfulness', () => {
     expect(document.documentElement.lang).toBe('he');
   });
 
-  it('renders Burmese (my), switches units (°F/mph <-> °C/km/h), and switches language via SVG globe picker', async () => {
+  it('renders Burmese (my), switches units, and preserves #q= hash across language switches', async () => {
+    window.history.replaceState(null, '', '/#q=Denver%2C%20CO');
     installFetchMock();
     render(<App />);
 
@@ -164,6 +192,7 @@ describe('23-locale catalog parity & capability truthfulness', () => {
     fireEvent.change(picker, { target: { value: 'my' } });
     expect(document.documentElement.lang).toBe('my');
     expect(window.location.pathname).toBe('/my/');
+    expect(window.location.hash).toBe('#q=Denver%2C%20CO');
     expect(screen.getByText(getCatalog('my').forecastTitle)).toBeInTheDocument();
   });
 

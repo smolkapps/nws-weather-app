@@ -1,28 +1,40 @@
 import { useI18n } from '../i18n/I18nContext';
-import { fahrenheitToCelsius } from '../i18n/weatherText';
-import { buildTempBuckets, type KalshiTempMarket } from '../lib/kalshi';
+import { fahrenheitToCelsius, localizePeriodName } from '../i18n/weatherText';
+import type { NextForecastHigh } from '../lib/forecast';
+import type { KalshiTempMarket } from '../lib/kalshi';
 
 interface Props {
   market: KalshiTempMarket;
-  /** Today's forecast high in F, if known (used to highlight the bucket). */
-  forecastHighF: number | null;
+  /** Next daytime NWS forecast high + period label, if known. */
+  forecastHigh: NextForecastHigh | null;
+  timeZone?: string;
 }
 
-export function KalshiTempCard({ market, forecastHighF }: Props) {
-  const { units, t } = useI18n();
-  const buckets =
-    forecastHighF !== null ? buildTempBuckets(forecastHighF, 2, 5) : [];
+export function KalshiTempCard({ market, forecastHigh, timeZone }: Props) {
+  const { locale, units, t } = useI18n();
 
   const formattedHigh =
-    forecastHighF !== null
+    forecastHigh !== null
       ? units === 'C'
-        ? `${forecastHighF}°F (${fahrenheitToCelsius(forecastHighF)}°C)`
-        : `${forecastHighF}°F`
+        ? `${forecastHigh.temperatureF}°F (${fahrenheitToCelsius(forecastHigh.temperatureF)}°C)`
+        : `${forecastHigh.temperatureF}°F`
       : '';
 
-  const introParts =
-    forecastHighF !== null
-      ? t('kalshiBucketIntro', { temp: '__TEMP__' }).split('__TEMP__')
+  const localizedPeriod =
+    forecastHigh !== null
+      ? localizePeriodName(forecastHigh.periodName, locale, t, {
+          startTime: forecastHigh.startTime,
+          isDaytime: forecastHigh.isDaytime,
+          timeZone,
+        })
+      : '';
+
+  const comparisonParts =
+    forecastHigh !== null
+      ? t('kalshiHighComparison', {
+          period: localizedPeriod,
+          temp: '__TEMP__',
+        }).split('__TEMP__')
       : [];
 
   return (
@@ -36,27 +48,14 @@ export function KalshiTempCard({ market, forecastHighF }: Props) {
         })}
       </p>
 
-      {forecastHighF !== null && buckets.length > 0 && (
-        <>
-          <p className="lede" style={{ marginBottom: '0.25rem' }}>
-            {introParts[0]}
-            <strong className="num-ltr tabular-nums" dir="ltr">
-              {formattedHigh}
-            </strong>
-            {introParts[1] ?? ''}
-          </p>
-          <div className="bucket-ladder">
-            {buckets.map((b) => (
-              <span
-                className={`bucket tabular-nums${b.containsForecast ? ' hit' : ''}`}
-                key={b.label}
-                dir="ltr"
-              >
-                {b.label}
-              </span>
-            ))}
-          </div>
-        </>
+      {forecastHigh !== null && (
+        <p className="lede">
+          {comparisonParts[0]}
+          <strong className="kalshi-temp num-ltr tabular-nums" dir="ltr">
+            {formattedHigh}
+          </strong>
+          {comparisonParts[1] ?? ''}
+        </p>
       )}
 
       <a

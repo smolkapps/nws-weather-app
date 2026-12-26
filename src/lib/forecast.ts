@@ -1,15 +1,41 @@
 import type { ForecastPeriod } from './types';
 
+export interface NextForecastHigh {
+  temperatureF: number;
+  periodName: string;
+  startTime?: string;
+  isDaytime?: boolean;
+}
+
 /**
- * The "high temperature for today" used to anchor the Kalshi bucket ladder is
- * the temperature of the first daytime period (NWS labels the current daytime
- * period e.g. "Today" / "This Afternoon"). If there is no daytime period left
- * today (i.e. it is already night), fall back to the first period's temp, then
- * null.
+ * Return the next daytime forecast high together with its NWS period name
+ * (e.g. "Today", "This Afternoon", or "Saturday" after nightfall). Falls back
+ * to the first period if no daytime period exists, or null when empty.
  */
-export function todaysHighF(periods: ForecastPeriod[]): number | null {
+export function nextForecastHigh(
+  periods: ForecastPeriod[],
+): NextForecastHigh | null {
   const daytime = periods.find((p) => p.isDaytime);
-  if (daytime) return daytime.temperatureF;
-  if (periods.length > 0) return periods[0].temperatureF;
+  if (daytime) {
+    return {
+      temperatureF: daytime.temperatureF,
+      periodName: daytime.name,
+      startTime: daytime.startTime,
+      isDaytime: daytime.isDaytime,
+    };
+  }
+  if (periods.length > 0) {
+    return {
+      temperatureF: periods[0].temperatureF,
+      periodName: periods[0].name,
+      startTime: periods[0].startTime,
+      isDaytime: periods[0].isDaytime,
+    };
+  }
   return null;
+}
+
+/** Temperature-only helper kept for backwards compatibility. */
+export function todaysHighF(periods: ForecastPeriod[]): number | null {
+  return nextForecastHigh(periods)?.temperatureF ?? null;
 }
