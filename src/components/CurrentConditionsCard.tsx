@@ -1,85 +1,101 @@
+import { useI18n } from '../i18n/I18nContext';
+import {
+  formatDisplayTemp,
+  formatDisplayWind,
+  formatLocalizedDateTime,
+  localizeWeatherPhrase,
+} from '../i18n/weatherText';
 import type { CurrentConditions, Location } from '../lib/types';
-import { formatTempF, formatPercent } from '../lib/units';
+import { formatPercent } from '../lib/units';
 
 interface Props {
   location: Location;
   current: CurrentConditions | null;
 }
 
-function formatObsTime(iso: string, timeZone: string): string {
-  try {
-    return new Date(iso).toLocaleString('en-US', {
-      timeZone,
-      weekday: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-  } catch {
-    return iso;
-  }
-}
-
 export function CurrentConditionsCard({ location, current }: Props) {
+  const { locale, localeInfo, units, t } = useI18n();
+  const gridToken = '__GRID_TOKEN__';
+  const officeLineParts = t('nwsOfficeGrid', {
+    office: location.gridId,
+    grid: gridToken,
+  }).split(gridToken);
+
+  const apparentF = current ? (current.heatIndexF ?? current.windChillF) : null;
+
   return (
-    <section className="card" aria-label="Current conditions">
+    <section className="card" aria-label={t('currentRegionAria')}>
       <h2 className="location-title">
-        {location.city}
-        {location.state ? `, ${location.state}` : ''}
+        <span dir="ltr">
+          {location.city}
+          {location.state ? `, ${location.state}` : ''}
+        </span>
       </h2>
       <p className="location-sub">
-        NWS office {location.gridId} · grid {location.gridX},{location.gridY}
+        {officeLineParts[0]}
+        <span className="num-ltr tabular-nums" dir="ltr">
+          {location.gridX},{location.gridY}
+        </span>
+        {officeLineParts[1] ?? ''}
       </p>
 
       {current ? (
         <>
           <div className="current-grid" style={{ marginTop: '0.75rem' }}>
-            <div className="current-temp">{formatTempF(current.temperatureF)}</div>
+            <div className="current-temp tabular-nums" dir="ltr">
+              {formatDisplayTemp(current.temperatureF, units)}
+            </div>
             <div>
-              <div className="current-desc">{current.description || '—'}</div>
+              <div className="current-desc">
+                {localizeWeatherPhrase(current.description, locale, t) || '—'}
+              </div>
               <div className="location-sub">
-                {current.stationName} ({current.stationId}) ·{' '}
-                {formatObsTime(current.timestamp, location.timeZone)}
+                <span dir="ltr">
+                  {current.stationName} ({current.stationId})
+                </span>{' '}
+                ·{' '}
+                <span className="num-ltr tabular-nums" dir="ltr">
+                  {formatLocalizedDateTime(
+                    current.timestamp,
+                    localeInfo.intlLocale,
+                    location.timeZone,
+                  ) ?? current.timestamp}
+                </span>
               </div>
             </div>
           </div>
 
           <div className="metrics">
             <div className="metric">
-              <span className="label">Humidity</span>
-              <span className="value">{formatPercent(current.humidityPercent)}</span>
-            </div>
-            <div className="metric">
-              <span className="label">Dew point</span>
-              <span className="value">{formatTempF(current.dewpointF)}</span>
-            </div>
-            <div className="metric">
-              <span className="label">Wind</span>
-              <span className="value">
-                {current.windSpeedMph !== null
-                  ? `${current.windSpeedMph} mph${
-                      current.windCardinal ? ` ${current.windCardinal}` : ''
-                    }`
-                  : '--'}
+              <span className="label">{t('humidity')}</span>
+              <span className="value tabular-nums" dir="ltr">
+                {formatPercent(current.humidityPercent)}
               </span>
             </div>
-            {current.heatIndexF !== null && (
+            <div className="metric">
+              <span className="label">{t('dewPoint')}</span>
+              <span className="value tabular-nums" dir="ltr">
+                {formatDisplayTemp(current.dewpointF, units)}
+              </span>
+            </div>
+            <div className="metric">
+              <span className="label">{t('wind')}</span>
+              <span className="value tabular-nums" dir="ltr">
+                {formatDisplayWind(current.windSpeedMph, current.windCardinal, units)}
+              </span>
+            </div>
+            {apparentF !== null && (
               <div className="metric">
-                <span className="label">Heat index</span>
-                <span className="value">{formatTempF(current.heatIndexF)}</span>
-              </div>
-            )}
-            {current.windChillF !== null && (
-              <div className="metric">
-                <span className="label">Wind chill</span>
-                <span className="value">{formatTempF(current.windChillF)}</span>
+                <span className="label">{t('feelsLike')}</span>
+                <span className="value tabular-nums" dir="ltr">
+                  {formatDisplayTemp(apparentF, units)}
+                </span>
               </div>
             )}
           </div>
         </>
       ) : (
-        <p className="status">
-          Current conditions are unavailable for this location right now.
-        </p>
+        <p className="status">{t('currentUnavailable')}</p>
       )}
     </section>
   );

@@ -1,50 +1,73 @@
+import { useI18n } from '../i18n/I18nContext';
+import {
+  convertNwsWindString,
+  formatDisplayTemp,
+  localizePeriodName,
+  localizeTrend,
+  localizeWeatherPhrase,
+} from '../i18n/weatherText';
 import type { ForecastPeriod } from '../lib/types';
-import { formatTempF } from '../lib/units';
 
 interface Props {
   periods: ForecastPeriod[];
 }
 
 export function ForecastList({ periods }: Props) {
+  const { locale, units, t } = useI18n();
+
   if (periods.length === 0) {
     return (
-      <section className="card">
-        <h2 className="section-title">Forecast</h2>
-        <p className="status">No forecast periods available.</p>
+      <section className="card" aria-label={t('forecastRegionAria')}>
+        <h2 className="section-title">{t('forecastTitle')}</h2>
+        <p className="status">{t('noPeriods')}</p>
       </section>
     );
   }
 
   return (
-    <section className="card" aria-label="Multi-day forecast">
-      <h2 className="section-title">Forecast</h2>
+    <section className="card" aria-label={t('forecastRegionAria')}>
+      <h2 className="section-title">{t('forecastTitle')}</h2>
       <div className="forecast-list">
-        {periods.map((p) => (
-          <div className="period" key={p.number}>
-            <div>
-              <div className="name">{p.name}</div>
-              {p.precipPercent !== null && p.precipPercent > 0 && (
-                <div className="pop">{p.precipPercent}% precip</div>
-              )}
-            </div>
-            <div className="detail">
-              {p.shortForecast}
-              {p.windSpeed && (
-                <span className="wind">
-                  {' '}
-                  · Wind {p.windDirection ? `${p.windDirection} ` : ''}
-                  {p.windSpeed}
+        {periods.map((p) => {
+          const convertedWind = convertNwsWindString(p.windSpeed, units);
+          const windValue = p.windDirection
+            ? `${p.windDirection} ${convertedWind}`
+            : convertedWind;
+          const windParts = t('windInline', { wind: '__WIND__' }).split('__WIND__');
+          const trend = localizeTrend(p.temperatureTrend, locale, t);
+
+          return (
+            <div className="period" key={p.number}>
+              <div>
+                <div className="name">{localizePeriodName(p.name, locale, t)}</div>
+                {p.precipPercent !== null && p.precipPercent > 0 && (
+                  <div className="pop tabular-nums">
+                    {t('precipProb', { percent: p.precipPercent })}
+                  </div>
+                )}
+              </div>
+              <div className="detail">
+                {localizeWeatherPhrase(p.shortForecast, locale, t)}
+                {p.windSpeed && (
+                  <span className="wind">
+                    {' '}
+                    · {windParts[0]}
+                    <span className="num-ltr tabular-nums" dir="ltr">
+                      {windValue}
+                    </span>
+                    {windParts[1] ?? ''}
+                  </span>
+                )}
+              </div>
+              <div className="temp tabular-nums">
+                <span className="num-ltr" dir="ltr">
+                  {formatDisplayTemp(p.temperatureF, units)}
                 </span>
-              )}
+                {trend ? <span className="pop"> {trend}</span> : null}
+              </div>
             </div>
-            <div className="temp">
-              {formatTempF(p.temperatureF)}
-              {p.temperatureTrend ? (
-                <span className="pop"> {p.temperatureTrend}</span>
-              ) : null}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

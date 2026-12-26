@@ -1,24 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SearchBar } from './components/SearchBar';
+import { AlertsList } from './components/AlertsList';
 import { CurrentConditionsCard } from './components/CurrentConditionsCard';
 import { ForecastList } from './components/ForecastList';
+import { HeaderControls } from './components/HeaderControls';
 import { HourlyForecast } from './components/HourlyForecast';
-import { AlertsList } from './components/AlertsList';
 import { KalshiTempCard } from './components/KalshiTempCard';
-import { ShareButton } from './components/ShareButton';
+import { SearchBar } from './components/SearchBar';
 import { SkeletonCards } from './components/SkeletonCards';
-import { geocode } from './lib/geocode';
-import { fetchWeatherBundle, type WeatherBundle } from './lib/nwsClient';
-import { findKalshiTempMarket } from './lib/kalshi';
-import { todaysHighF } from './lib/forecast';
+import { I18nProvider, useI18n } from './i18n/I18nContext';
+import {
+  localePrivacyPath,
+  type LocaleCode,
+  type UnitSystem,
+} from './i18n/locales';
 import { buildDemoBundle, DEMO_LOCATION_LABEL } from './lib/demo';
+import { todaysHighF } from './lib/forecast';
+import { geocode } from './lib/geocode';
+import { findKalshiTempMarket } from './lib/kalshi';
+import { fetchWeatherBundle, type WeatherBundle } from './lib/nwsClient';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
-const DEFAULT_QUERY = 'New York, NY';
-const APP_NAME = 'NWS Weather';
+type ErrorState =
+  | { kind: 'not_found'; query: string }
+  | { kind: 'outside_us' }
+  | { kind: 'network' }
+  | { kind: 'geo_unsupported' }
+  | { kind: 'geo_denied' }
+  | { kind: 'generic'; message?: string }
+  | null;
 
-/** Initial search, honoring a shared `?q=` link. */
+const DEFAULT_QUERY = 'New York, NY';
+
 function initialQuery(): string {
   const q = new URLSearchParams(window.location.search).get('q');
   return q?.trim() || DEFAULT_QUERY;
@@ -29,30 +42,34 @@ function locationLabel(bundle: WeatherBundle): string {
   return state ? `${city}, ${state}` : city;
 }
 
-/** Reflect the current search in the URL so the page is shareable/bookmarkable. */
 function syncUrl(query: string) {
   try {
     const params = new URLSearchParams(window.location.search);
     params.set('q', query);
-    window.history.replaceState(null, '', `?${params.toString()}`);
+    const path = window.location.pathname || '/';
+    window.history.replaceState(null, '', `${path}?${params.toString()}`);
   } catch {
-    // Older browsers / restricted contexts: the app still works, just not shareable.
+    // Restricted contexts
   }
 }
 
-function friendlyError(e: unknown): string {
+function classifyError(e: unknown): ErrorState {
   if (e instanceof TypeError) {
-    // fetch() rejects with TypeError on network failure.
-    return 'Could not reach the weather service. Check your connection and try again, or view the saved sample data below.';
+    return { kind: 'network' };
   }
-  return e instanceof Error
-    ? e.message
-    : 'Something went wrong fetching the forecast.';
+  if (e instanceof Error) {
+    if (/NWS request failed:\s*404\b.*\/points\//i.test(e.message)) {
+      return { kind: 'outside_us' };
+    }
+    return { kind: 'generic', message: e.message };
+  }
+  return { kind: 'generic' };
 }
 
-export function App() {
+function AppShell() {
+  const { locale, t } = useI18n();
   const [status, setStatus] = useState<Status>('idle');
-  const [error, setError] = useState<string>('');
+  const [errorState, setErrorState] = useState<ErrorState>(null);
   const [bundle, setBundle] = useState<WeatherBundle | null>(null);
   const [isDemo, setIsDemo] = useState(false);
   const [lastQuery, setLastQuery] = useState('');
@@ -63,22 +80,19 @@ export function App() {
     setBundle(buildDemoBundle());
     setIsDemo(true);
     setStatus('ready');
-    setError('');
-    document.title = `Sample forecast — ${APP_NAME}`;
+    setErrorState(null);
   }, []);
 
   const search = useCallback(
     async (query: string, opts?: { auto?: boolean }) => {
       setStatus('loading');
-      setError('');
+      setErrorState(null);
       setLastQuery(query);
       try {
         const geo = await geocode(query);
         if (!geo) {
           setStatus('error');
-          setError(
-            `Could not find "${query}". Try "City, ST", a ZIP code, or "lat,lon".`,
-          );
+          setErrorState({ kind: 'not_found', query });
           return;
         }
         const result = await fetchWeatherBundle(geo.lat, geo.lon);
@@ -86,17 +100,13 @@ export function App() {
         setIsDemo(false);
         setStatus('ready');
         syncUrl(query);
-        document.title = `${locationLabel(result)} forecast — ${APP_NAME}`;
       } catch (e) {
-        // The very first, automatic load failing usually means the user is
-        // offline — fall back to the bundled sample data instead of a blank
-        // page. Explicit searches surface the error and offer sample data.
         if (opts?.auto && !hasBundle.current) {
           showDemo();
           return;
         }
         setStatus('error');
-        setError(friendlyError(e));
+        setErrorState(classifyError(e));
       }
     },
     [showDemo],
@@ -105,13 +115,11 @@ export function App() {
   const locate = useCallback(() => {
     if (!('geolocation' in navigator)) {
       setStatus('error');
-      setError(
-        'Your browser does not support location access — try searching by city or ZIP instead.',
-      );
+      setErrorState({ kind: 'geo_unsupported' });
       return;
     }
     setStatus('loading');
-    setError('');
+    setErrorState(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         void search(
@@ -120,19 +128,49 @@ export function App() {
       },
       () => {
         setStatus('error');
-        setError(
-          'Could not read your location (permission denied or unavailable) — try searching by city or ZIP instead.',
-        );
+        setErrorState({ kind: 'geo_denied' });
       },
       { timeout: 10000 },
     );
   }, [search]);
 
-  // Load the shared/bookmarked location — or a sensible default — on first
-  // paint so the page is never empty.
   useEffect(() => {
     void search(initialQuery(), { auto: true });
   }, [search]);
+
+  useEffect(() => {
+    const appName = t('appName');
+    if (isDemo && bundle) {
+      document.title = t('titleSample', { appName });
+    } else if (bundle) {
+      document.title = t('titleForecast', {
+        location: locationLabel(bundle),
+        appName,
+      });
+    } else {
+      document.title = t('metaTitle');
+    }
+  }, [bundle, isDemo, locale, t]);
+
+  const errorMessage = (() => {
+    if (!errorState) return '';
+    switch (errorState.kind) {
+      case 'not_found':
+        return t('errorNotFound', { query: errorState.query });
+      case 'outside_us':
+        return t('errorOutsideUs');
+      case 'network':
+        return t('errorNetwork');
+      case 'geo_unsupported':
+        return t('errorGeoUnsupported');
+      case 'geo_denied':
+        return t('errorGeoDenied');
+      case 'generic':
+        return locale === 'en' && errorState.message
+          ? errorState.message
+          : t('errorGeneric');
+    }
+  })();
 
   const market = bundle
     ? findKalshiTempMarket(bundle.location.city, bundle.location.state)
@@ -144,13 +182,28 @@ export function App() {
     <main>
       <header className="app-header">
         <div className="header-row">
-          <h1>⛅ {APP_NAME}</h1>
-          <ShareButton />
+          <h1 className="brand-title">
+            <svg
+              className="brand-icon"
+              viewBox="0 0 32 32"
+              width="24"
+              height="24"
+              aria-hidden="true"
+            >
+              <circle cx="20" cy="11" r="5.5" fill="#ffb020" />
+              <path
+                d="M10.5 23.5h11a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 10.4 13a4.75 4.75 0 0 0 .1 10.5Z"
+                fill="currentColor"
+              />
+            </svg>
+            <span>{t('appName')}</span>
+          </h1>
+          <HeaderControls />
         </div>
-        <p>
-          Fast, free U.S. forecasts straight from the National Weather Service —
-          current conditions, hourly and 7-day outlooks, and active alerts. No
-          account or API key. Website page visits are counted with Umami; weather searches are excluded. <a href="/privacy.html">Website privacy</a>.
+        <p className="header-lead">{t('headerSubtitle')}</p>
+        <p className="coverage-note">
+          {t('coverageNotice')} {t('analyticsNotice')}{' '}
+          <a href={localePrivacyPath(locale)}>{t('privacyLink')}</a>.
         </p>
       </header>
 
@@ -163,23 +216,23 @@ export function App() {
 
       <div className="sr-only" role="status" aria-live="polite">
         {loading
-          ? 'Loading forecast…'
+          ? t('srLoading')
           : bundle
-            ? `Forecast loaded for ${locationLabel(bundle)}`
+            ? t('srLoaded', { location: locationLabel(bundle) })
             : ''}
       </div>
 
       {status === 'error' && (
         <div className="error" role="alert">
-          <p>{error}</p>
+          <p>{errorMessage}</p>
           <div className="error-actions">
             {lastQuery && (
               <button type="button" onClick={() => void search(lastQuery)}>
-                Try again
+                {t('tryAgain')}
               </button>
             )}
             <button type="button" className="secondary" onClick={showDemo}>
-              View sample data
+              {t('viewSampleData')}
             </button>
           </div>
         </div>
@@ -189,11 +242,13 @@ export function App() {
 
       {isDemo && bundle && (
         <div className="demo-banner" role="status">
-          <strong>Sample data.</strong> Live forecasts are unreachable right
-          now, so this is a saved forecast for {DEMO_LOCATION_LABEL} — handy for
-          a look around, not for planning your day.{' '}
-          <button type="button" onClick={() => void search(lastQuery || DEFAULT_QUERY)}>
-            Retry live data
+          <strong>{t('demoTitle')}</strong>{' '}
+          {t('demoBody', { location: DEMO_LOCATION_LABEL })}{' '}
+          <button
+            type="button"
+            onClick={() => void search(lastQuery || DEFAULT_QUERY)}
+          >
+            {t('retryLiveData')}
           </button>
         </div>
       )}
@@ -222,23 +277,32 @@ export function App() {
 
       <footer className="app-footer">
         <p>
-          Weather data:{' '}
+          {t('footerSources')}{' '}
           <a href="https://www.weather.gov/documentation/services-web-api">
-            NWS / NOAA public API
+            weather.gov
           </a>{' '}
-          (no key required, U.S. only). Geocoding by the U.S. Census Bureau.
-          Temperature markets referenced from{' '}
-          <a href="https://kalshi.com">Kalshi</a> (not affiliated).
+          · <a href="https://kalshi.com">kalshi.com</a>
         </p>
         <p>
-          Free and open source —{' '}
-          <a href="https://github.com/smolkapps/nws-weather-app">
-            view the code on GitHub
-          </a>
-          . Forecasts can change quickly; always check official NWS alerts
-          before making safety decisions.
+          {t('footerSafety')}{' '}
+          <a href="https://github.com/smolkapps/nws-weather-app">GitHub</a> ·{' '}
+          <a href={localePrivacyPath(locale)}>{t('privacyLink')}</a>
         </p>
       </footer>
     </main>
+  );
+}
+
+export function App({
+  initialLocale,
+  initialUnits,
+}: {
+  initialLocale?: LocaleCode;
+  initialUnits?: UnitSystem;
+} = {}) {
+  return (
+    <I18nProvider initialLocale={initialLocale} initialUnits={initialUnits}>
+      <AppShell />
+    </I18nProvider>
   );
 }

@@ -1,0 +1,260 @@
+/* System light/dark palette tokens (WCAG 2.1 AA), RTL & Bidi rules, tall-script typography, and header controls */
+
+:root {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-2: #eaf0f8;
+  --border: #c5d2e5;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #1d5bbf;
+  --accent-text: #154596;
+  --on-accent: #ffffff;
+  --kalshi-grad-top: #e8f0fe;
+  --error-bg: #fef2f2;
+  --error-border: #f87171;
+  --error-text: #991b1b;
+  --demo-bg: #fffbeb;
+  --demo-border: #d97706;
+  --demo-text: #78350f;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1220;
+    --surface: #131c2e;
+    --surface-2: #1b2740;
+    --border: #28344f;
+    --text: #e7ecf5;
+    --muted: #9fb0cc;
+    --accent: #4c8dff;
+    --accent-text: #cfe0ff;
+    --on-accent: #04122c;
+    --kalshi-grad-top: #16233d;
+    --error-bg: #3a1b1b;
+    --error-border: #5c2b2b;
+    --error-text: #ffb4b4;
+    --demo-bg: #33290f;
+    --demo-border: #6b5518;
+    --demo-text: #ffe1a1;
+  }
+}
+
+.search-form button,
+.bucket.hit,
+.error-actions button:not(.secondary) {
+  color: var(--on-accent);
+}
+
+.kalshi-card {
+  background: linear-gradient(180deg, var(--kalshi-grad-top), var(--surface));
+}
+
+.error {
+  color: var(--error-text);
+  background: var(--error-bg);
+  border-color: var(--error-border);
+}
+
+.demo-banner {
+  background: var(--demo-bg);
+  border-color: var(--demo-border);
+  color: var(--demo-text);
+}
+
+.demo-banner button {
+  border-color: var(--demo-border);
+}
+
+/* Header layout & accessible controls */
+main,
+.card,
+.current-grid > *,
+.period > *,
+.header-row,
+.header-controls {
+  min-width: 0;
+}
+
+main {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.header-row {
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.brand-icon {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.unit-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  padding: 2px;
+}
+
+.unit-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit-btn.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.lang-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--accent-text);
+}
+
+.lang-picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.globe-icon {
+  flex: 0 0 auto;
+}
+
+.lang-picker select {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 11.5rem;
+  padding-inline-end: 0.2rem;
+}
+
+.lang-picker select:focus {
+  outline: none;
+}
+
+.share-btn,
+.examples .locate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.app-header .header-lead {
+  margin: 0 0 0.35rem;
+}
+
+.app-header .coverage-note {
+  font-size: 0.84rem;
+  margin: 0 0 1rem;
+}
+
+.hourly-chevron {
+  transition: transform 0.15s ease;
+}
+
+.hourly-chevron.open {
+  transform: rotate(180deg);
+}
+
+/* Numeric tabular alignment & Bidi LTR isolation */
+.tabular-nums,
+.num-ltr,
+.current-temp,
+.hour-temp,
+.hour-pop,
+.period .temp,
+.metric .value,
+.bucket {
+  font-variant-numeric: tabular-nums;
+}
+
+.num-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+/* Single-source directional arrow mirroring for RTL (ar, he) */
+[dir="rtl"] .ix {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+
+/* Tall-script vertical breathing room (Burmese my >= 1.65; Thai/Hindi/Vietnamese >= 1.6) */
+:lang(my),
+html[lang="my"] body {
+  line-height: 1.7;
+}
+
+:lang(my) h1,
+:lang(my) h2,
+:lang(my) h3,
+:lang(my) p,
+:lang(my) button,
+:lang(my) input,
+:lang(my) select,
+:lang(my) .hour-desc,
+:lang(my) .metric .label,
+:lang(my) .badge {
+  line-height: 1.68;
+}
+
+:lang(th) body,
+:lang(hi) body,
+:lang(vi) body {
+  line-height: 1.6;
+}
+
+@media (max-width: 560px) {
+  .search-form {
+    flex-wrap: wrap;
+  }
+
+  .search-form input {
+    flex: 1 1 100%;
+  }
+
+  .search-form button {
+    flex: 1 1 100%;
+  }
+
+  .lang-picker select {
+    max-width: 8.75rem;
+  }
+}
+

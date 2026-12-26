@@ -17,6 +17,12 @@ jobs:
       - name: build
         working-directory: .
         run: npm run build
+      - name: verify-i18n
+        working-directory: .
+        run: python3 scripts/verify_localization.py
+      - name: verify-privacy-scope
+        working-directory: .
+        run: node scripts/test-request-scope.cjs
       - name: test
         working-directory: .
         run: npm test

@@ -15,11 +15,13 @@ coverage/
 *.log
 npm-debug.log*
 
-# editor / OS
+# editor / OS / Python bytecode
 .DS_Store
 .idea/
 .vscode/
 *.local
+__pycache__/
+*.py[cod]
 
 # env
 .env

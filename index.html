@@ -1,54 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
-    
     <script referrerpolicy="no-referrer" src="/website-pageviews.js" defer data-website-id="0ee0e19b-b29b-4c98-b3f6-a92a43b4ba5a"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NWS Weather — Fast, Free U.S. Forecasts from the National Weather Service</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f7fb" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220" />
+    <title>PlainWeather — U.S. &amp; Territory Forecasts from the National Weather Service</title>
     <meta
       name="description"
-      content="Fast, free U.S. weather with no account and no API key: current conditions, hourly and 7-day forecasts, and severity-sorted alerts straight from the National Weather Service — plus Kalshi temperature-market context for major cities."
+      content="Fast, free weather forecasts for the United States and U.S. territories straight from the U.S. National Weather Service (api.weather.gov): current conditions, hourly and 7-day outlooks, active alerts, and Kalshi temperature-market context."
     />
-    <link rel="canonical" href="https://smolkapps.github.io/nws-weather-app/" />
-    <meta name="theme-color" content="#0b1220" />
+    <link rel="canonical" href="https://nws-weather-app.apps.smolkin.org/" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
 
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="./favicon.ico" sizes="32x32" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="NWS Weather" />
-    <meta property="og:title" content="NWS Weather — Fast, Free U.S. Forecasts" />
+    <meta property="og:site_name" content="PlainWeather" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="PlainWeather — Free U.S. National Weather Service Forecasts" />
     <meta
       property="og:description"
-      content="Current conditions, hourly and 7-day forecasts, and active alerts for any U.S. location — straight from the National Weather Service. No account or API key. Website page visits are counted with Umami."
+      content="Current conditions, hourly and 7-day forecasts, and severity-sorted alerts for any U.S. or U.S.-territory location straight from api.weather.gov. No account or API key."
     />
-    <meta property="og:url" content="https://smolkapps.github.io/nws-weather-app/" />
-    <meta property="og:image" content="https://smolkapps.github.io/nws-weather-app/og.png" />
+    <meta property="og:url" content="https://nws-weather-app.apps.smolkin.org/" />
+    <meta property="og:image" content="https://nws-weather-app.apps.smolkin.org/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="NWS Weather app: sun-and-cloud logo with the tagline “Fast, free U.S. forecasts”"
+      content="PlainWeather: sun-and-cloud emblem with U.S. National Weather Service forecast overview"
     />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="NWS Weather — Fast, Free U.S. Forecasts" />
+    <meta name="twitter:title" content="PlainWeather — Free U.S. National Weather Service Forecasts" />
     <meta
       name="twitter:description"
-      content="Current conditions, hourly and 7-day forecasts, and active alerts for any U.S. location — straight from the National Weather Service. No account or API key. Website page visits are counted with Umami."
+      content="Current conditions, hourly and 7-day forecasts, and severity-sorted alerts for any U.S. or U.S.-territory location straight from api.weather.gov. No account or API key."
     />
-    <meta name="twitter:image" content="https://smolkapps.github.io/nws-weather-app/og.png" />
+    <meta name="twitter:image" content="https://nws-weather-app.apps.smolkin.org/og.png" />
+    <meta
+      name="twitter:image:alt"
+      content="PlainWeather: sun-and-cloud emblem with U.S. National Weather Service forecast overview"
+    />
+    <!-- HREFLANG_LINKS -->
   </head>
   <body>
     <div id="root"></div>
     <noscript>
       <p style="font-family: system-ui, sans-serif; padding: 1.5rem; text-align: center">
-        NWS Weather needs JavaScript to fetch and render forecasts. Please
-        enable JavaScript, or get forecasts directly at
-        <a href="https://www.weather.gov">weather.gov</a>.
+        PlainWeather needs JavaScript to load live forecasts from the U.S. National Weather Service (api.weather.gov). Enable JavaScript or visit <a href="https://www.weather.gov">weather.gov</a> directly.
       </p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>

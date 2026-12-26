@@ -16,7 +16,6 @@
   --radius: 12px;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
     sans-serif;
-  color-scheme: dark;
 }
 
 * {
@@ -233,7 +232,7 @@ a {
 .period .temp {
   font-size: 1.25rem;
   font-weight: 700;
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
 }
 
@@ -311,7 +310,7 @@ a {
 }
 
 .alert {
-  border-left: 4px solid var(--sev-unknown);
+  border-inline-start: 4px solid var(--sev-unknown);
   background: var(--surface-2);
   border-radius: 8px;
   padding: 0.7rem 0.9rem;
@@ -319,16 +318,16 @@ a {
 }
 
 .alert.sev-Extreme {
-  border-left-color: var(--sev-extreme);
+  border-inline-start-color: var(--sev-extreme);
 }
 .alert.sev-Severe {
-  border-left-color: var(--sev-severe);
+  border-inline-start-color: var(--sev-severe);
 }
 .alert.sev-Moderate {
-  border-left-color: var(--sev-moderate);
+  border-inline-start-color: var(--sev-moderate);
 }
 .alert.sev-Minor {
-  border-left-color: var(--sev-minor);
+  border-inline-start-color: var(--sev-minor);
 }
 
 .alert .event {
@@ -341,8 +340,8 @@ a {
   letter-spacing: 0.05em;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  margin-left: 0.5rem;
+  background: rgba(127, 145, 180, 0.16);
+  margin-inline-start: 0.5rem;
 }
 
 .alert summary {
@@ -360,7 +359,7 @@ a {
 
 .alert summary::after {
   content: "▾";
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 0.75rem;
   transition: transform 0.15s ease;
@@ -373,7 +372,7 @@ a {
 .alert-until {
   color: var(--muted);
   font-size: 0.8rem;
-  margin-left: 0.5rem;
+  margin-inline-start: 0.5rem;
 }
 
 .alert-body {
@@ -520,7 +519,7 @@ a {
 }
 
 .demo-banner button {
-  margin-left: 0.35rem;
+  margin-inline-start: 0.35rem;
   padding: 0.25rem 0.7rem;
   font-size: 0.8rem;
   font-weight: 600;

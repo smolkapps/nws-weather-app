@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 
 /**
- * Shares the current page URL (which encodes the active search as `?q=`).
+ * Shares the current page URL (which encodes the active locale path and `?q=`).
  * Uses the native share sheet where available, otherwise copies the link.
  */
 export function ShareButton() {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -26,8 +28,7 @@ export function ShareButton() {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard blocked (e.g. no permission): select-and-copy via prompt is
-      // more annoying than helpful, so quietly do nothing.
+      // Clipboard blocked in restricted contexts.
     }
   }
 
@@ -36,9 +37,24 @@ export function ShareButton() {
       type="button"
       className="share-btn"
       onClick={() => void share()}
-      aria-label="Share a link to this forecast"
+      aria-label={t('shareAria')}
     >
-      {copied ? 'Link copied ✓' : 'Share'}
+      {copied ? (
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      ) : null}
+      <span>{copied ? t('shareCopied') : t('shareButton')}</span>
     </button>
   );
 }

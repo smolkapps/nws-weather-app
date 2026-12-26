@@ -1,51 +1,43 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Page not found — NWS Weather</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f7fb" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b1220" />
+    <title>Page not found — PlainWeather</title>
     <meta name="robots" content="noindex" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#0b1220" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <style>
-      :root {
-        color-scheme: dark;
+      :root { --bg: #f4f7fb; --text: #0f172a; --muted: #475569; --accent: #1d5bbf; --on-accent: #ffffff; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #0b1220; --text: #e7ecf5; --muted: #9fb0cc; --accent: #4c8dff; --on-accent: #04122c; }
       }
       body {
         margin: 0;
         min-height: 100vh;
         display: grid;
         place-items: center;
-        background: #0b1220;
-        color: #e7ecf5;
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
-          Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         text-align: center;
         padding: 1.5rem;
         box-sizing: border-box;
       }
-      .box {
-        max-width: 26rem;
-      }
-      .glyph {
-        font-size: 4rem;
-        margin: 0;
-      }
-      h1 {
-        font-size: 1.4rem;
-        margin: 0.5rem 0;
-      }
-      p {
-        color: #9fb0cc;
-        line-height: 1.5;
-        margin: 0.5rem 0 1.25rem;
-      }
+      .box { max-width: 26rem; }
+      .icon-wrap { color: var(--accent); margin-bottom: 0.5rem; }
+      h1 { font-size: 1.4rem; margin: 0.5rem 0; }
+      p { color: var(--muted); line-height: 1.55; margin: 0.5rem 0 1.25rem; }
       a.home {
         display: inline-block;
         padding: 0.65rem 1.2rem;
         border-radius: 12px;
-        background: #4c8dff;
-        color: #04122c;
+        background: var(--accent);
+        color: var(--on-accent);
         font-weight: 600;
         text-decoration: none;
       }
@@ -53,13 +45,15 @@
   </head>
   <body>
     <main class="box">
-      <p class="glyph" role="img" aria-label="Cloud with lightning">🌩️</p>
-      <h1>404 — this page blew away</h1>
-      <p>
-        The address you followed doesn’t exist here. The forecast, though, is
-        excellent: everything you need is on the home page.
-      </p>
-      <a class="home" href="https://smolkapps.github.io/nws-weather-app/">Back to NWS Weather</a>
+      <div class="icon-wrap" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 34h20a8 8 0 0 0 1.1-15.92A11 11 0 0 0 13.8 15 8.5 8.5 0 0 0 14 34Z" />
+          <path d="m25 25-4 8h6l-4 8" />
+        </svg>
+      </div>
+      <h1>404 — Page not found</h1>
+      <p>The address you followed does not exist here. Return to PlainWeather for U.S. National Weather Service forecasts.</p>
+      <a class="home" href="/">Back to PlainWeather</a>
     </main>
   </body>
 </html>

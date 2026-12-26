@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 
 interface Props {
   onSearch: (query: string) => void;
@@ -15,9 +16,11 @@ const EXAMPLES = [
   'Denver, CO',
   'Austin, TX',
   'Miami, FL',
+  'San Juan, PR',
 ];
 
 export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) {
+  const { t } = useI18n();
   const [value, setValue] = useState(initialValue ?? '');
 
   function submit(e: React.FormEvent) {
@@ -31,15 +34,15 @@ export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) 
       <form className="search-form" onSubmit={submit} role="search">
         <input
           type="text"
-          aria-label="Search city, ZIP, or latitude,longitude"
-          placeholder="City, ZIP, or lat,lon (e.g. Denver, CO)"
+          aria-label={t('searchInputAria')}
+          placeholder={t('searchPlaceholder')}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           autoComplete="off"
           enterKeyHint="search"
         />
         <button type="submit" disabled={loading}>
-          {loading ? 'Loading…' : 'Get forecast'}
+          {loading ? t('searchLoading') : t('searchSubmit')}
         </button>
       </form>
       <div className="examples">
@@ -50,7 +53,22 @@ export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) 
             onClick={onLocate}
             disabled={loading}
           >
-            📍 Use my location
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="7" />
+              <circle cx="12" cy="12" r="2" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+            <span>{t('useMyLocation')}</span>
           </button>
         )}
         {EXAMPLES.map((ex) => (
@@ -58,6 +76,7 @@ export function SearchBar({ onSearch, onLocate, loading, initialValue }: Props) 
             key={ex}
             type="button"
             disabled={loading}
+            dir="ltr"
             onClick={() => {
               setValue(ex);
               onSearch(ex);
